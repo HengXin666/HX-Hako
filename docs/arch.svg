@@ -21,10 +21,10 @@
 <text x="305" y="93">清单 hako.toml + 拒收表 + 密钥扫描</text>
 <text x="305" y="170" font-weight="bold">hako health (定时器)</text>
 <text x="305" y="193">3 次健康启动 + 24h → good</text>
-<text x="595" y="65" font-weight="bold">私有数据仓库 (git)</text>
+<text x="595" y="65" font-weight="bold">__HX-Data__ / hako 分支</text>
 <text x="595" y="90">每次 capture = 一个提交</text>
-<text x="595" y="114">标签 good/* 可恢复</text>
-<text x="595" y="138">标签 suspect/* 异常关机后</text>
+<text x="595" y="114">标签 hako/good/* 可恢复</text>
+<text x="595" y="138">标签 hako/suspect/* 异常关机后</text>
 <text x="595" y="162">suspect 期间暂停抓取</text>
 <text x="595" y="186">恢复默认取最近 good</text>
 <text x="35" y="295" font-weight="bold">系统层 (不备份)</text>

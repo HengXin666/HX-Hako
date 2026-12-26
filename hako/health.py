@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import gitstore, sh, state
+from . import config, gitstore, sh, state
 
 GOOD_BOOTS = 3
 GOOD_AGE = timedelta(hours=24)
@@ -87,7 +87,7 @@ def judge(
     local = now.astimezone()
     if obs.prev_boot_id and obs.prev_clean is False:
         bad = [sha for sha, b in commit_boots.items() if b == obs.prev_boot_id]
-        tags = [(f"suspect/{local:%Y%m%d}-{sha[:8]}", sha) for sha in bad]
+        tags = [(f"{gitstore.TAG_NS}suspect/{local:%Y%m%d}-{sha[:8]}", sha) for sha in bad]
         for sha in bad:
             tracked.pop(sha, None)
         st["paused"] = True
@@ -112,7 +112,7 @@ def judge(
         if obs.boot_id not in boots:
             boots.append(obs.boot_id)
         if len(boots) >= GOOD_BOOTS and now - cap >= GOOD_AGE:
-            tags.append((f"good/{local:%Y%m%d-%H%M}-{sha[:8]}", sha))
+            tags.append((f"{gitstore.TAG_NS}good/{local:%Y%m%d-%H%M}-{sha[:8]}", sha))
             del tracked[sha]
     return st, tags, notes
 
@@ -130,29 +130,45 @@ def commit_boots(data: Path) -> dict[str, str]:
     return out
 
 
-def run(data: Path, probes: Probes | None = None, now: datetime | None = None) -> list[str]:
-    """Judge this boot, apply tags and state; returns notes"""
-    now = now or datetime.now(UTC)
-    obs = observe(probes or Probes(), now)
-    have_repo = gitstore.is_repo(data)
-    boots = commit_boots(data) if have_repo and obs.prev_clean is False else {}
-    st, tags, notes = judge(state.load(), obs, boots, now)
-    made = 0
+def _apply(repo: Path, tags: list[tuple[str, str]], notes: list[str]) -> None:
     for name, sha in tags:
-        if not have_repo:
-            break
-        prefix = name.split("/")[0] + "/"
-        if any(t.endswith(sha[:8]) for t in gitstore.tags(data, prefix)):
+        prefix = name.rsplit("/", 1)[0] + "/"
+        if any(t.endswith(sha[:8]) for t in gitstore.tags(repo, prefix)):
             continue
         try:
-            gitstore.tag(data, name, sha)
-            made += 1
+            gitstore.tag(repo, name, sha)
             notes.append(f"打标签 {name}")
         except gitstore.GitError as e:
             notes.append(f"打标签 {name} 失败: {e}")
-    if made and gitstore.has_remote(data):
-        err = gitstore.push(data, tags=True)
-        if err:
-            notes.append(f"推送标签失败: {err}")
-    state.save(st)
+
+
+def run(
+    remote: config.Remote, probes: Probes | None = None, now: datetime | None = None
+) -> list[str]:
+    """Judge this boot, apply tags and state; returns notes
+
+    The data branch is opened only when the judge needs commit boot ids or has tags to add;
+    a write session with no new tags pushes nothing
+    """
+    now = now or datetime.now(UTC)
+    obs = observe(probes or Probes(), now)
+    st = state.load()
+    if obs.prev_clean is False and remote.url:
+        try:
+            with gitstore.session(remote.url, remote.branch, write=True) as s:
+                new, tags, notes = judge(st, obs, commit_boots(s.path), now)
+                _apply(s.path, tags, notes)
+            state.save(new)
+            return notes + s.warnings
+        except gitstore.GitError as e:
+            # The pause must stick even when the data branch is out of reach
+            new, _, notes = judge(st, obs, {}, now)
+            state.save(new)
+            return [*notes, f"读不到数据仓库, 没有打 suspect 标签: {e}"]
+    new, tags, notes = judge(st, obs, {}, now)
+    if tags and remote.url:
+        with gitstore.session(remote.url, remote.branch, write=True) as s:
+            _apply(s.path, tags, notes)
+        notes += s.warnings
+    state.save(new)
     return notes

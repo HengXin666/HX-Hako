@@ -132,13 +132,13 @@ class Auto(HakoCase):
         check = {"id": "nvidia-module", "title": "", "level": self.level, "detail": "", "fix": ""}
         return {"level": self.level, "checked_at": "", "checks": [check]}
 
-    def fake_capture(self, data):
+    def fake_capture(self, remote):
         self.captures += 1
         return 0, {"commit": "abc1234", "items": [{"changed": True}], "warnings": []}
 
     def go(self, **kw):
         return auto.run(
-            self.data, probes=hprobes(kw.pop("uptime", 3600.0)), capture_fn=self.fake_capture, **kw
+            self.cfg(), probes=hprobes(kw.pop("uptime", 3600.0)), capture_fn=self.fake_capture, **kw
         )
 
     def test_doctor_fail_skips(self):
@@ -184,9 +184,9 @@ class Auto(HakoCase):
     def test_real_capture_sets_gap_and_status_shows_last_auto(self):
         self.put(".zshrc", "x")
         self.init()
-        code, out = auto.run(self.data, probes=hprobes())
+        code, out = auto.run(self.cfg(), probes=hprobes())
         self.assertEqual(out["result"], "captured", out)
-        code, out = auto.run(self.data, probes=hprobes())
+        code, out = auto.run(self.cfg(), probes=hprobes())
         self.assertEqual(out["result"], "skipped")
         code, out = self.hako("status", "--json")
         self.assertEqual(json.loads(out)["last_auto"]["result"], "skipped")

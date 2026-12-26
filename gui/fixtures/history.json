@@ -31,7 +31,7 @@
   "host": "rog",
   "state": "suspect",
   "tags": [
-   "suspect/20261224-2100-e21d7b3"
+   "hako/suspect/20261224-2100-e21d7b3"
   ],
   "changed": [
    "kde-panels",
@@ -45,7 +45,7 @@
   "host": "rog",
   "state": "good",
   "tags": [
-   "good/20261223-2100-5b81d04"
+   "hako/good/20261223-2100-5b81d04"
   ],
   "changed": [
    "packages-pacman",
@@ -59,7 +59,7 @@
   "host": "rog",
   "state": "good",
   "tags": [
-   "good/20261222-2100-a8e4f62"
+   "hako/good/20261222-2100-a8e4f62"
   ],
   "changed": [
    "konsole-profiles"
@@ -72,7 +72,7 @@
   "host": "rog",
   "state": "good",
   "tags": [
-   "good/20261221-1430-71c0d95"
+   "hako/good/20261221-1430-71c0d95"
   ],
   "changed": [
    "vscode-user",
@@ -97,7 +97,7 @@
   "host": "rog",
   "state": "good",
   "tags": [
-   "good/20261219-2100-0b92f47"
+   "hako/good/20261219-2100-0b92f47"
   ],
   "changed": [
    "kde-look",

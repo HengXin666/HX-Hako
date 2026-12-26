@@ -1,13 +1,15 @@
 {
- "data_dir": "/home/hx/.local/share/hako/data",
- "remote": "git@github.com:hx/hx-hako-data.git",
+ "data_dir": null,
+ "remote": "https://github.com/hx/__HX-Data__.git",
+ "branch": "hako",
+ "cache_at": "Sat 2026-12-26 9:00 PM (UTC+08:00)",
  "head": {
   "sha": "9f3c2e1",
   "date": "2026-12-26T21:00:12+08:00",
   "subject": "capture rog 2026-12-26T21:00+08:00"
  },
  "newest_good": {
-  "tag": "good/20261223-2100-5b81d04",
+  "tag": "hako/good/20261223-2100-5b81d04",
   "sha": "5b81d04",
   "date": "2026-12-23T21:00:05+08:00"
  },

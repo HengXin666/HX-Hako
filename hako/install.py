@@ -5,7 +5,7 @@ import socket
 import sys
 from pathlib import Path
 
-from . import gitstore, manifest, sh
+from . import config, gitstore, manifest, sh
 
 # 45 min after boot is past the 15 min health window, so a session that crashes early never
 # gets captured; 21:00 catches the day's changes on a machine that stays on; Persistent=true
@@ -15,45 +15,47 @@ AUTO_TIMER = (
 )
 UNITS = {"hako-auto": ("每日健康检查, 自检, 自动备份", "auto", AUTO_TIMER)}
 OLD_UNITS = ("hako-health", "hako-capture")
+_T = manifest.TEMPLATES
+SEEDS = (
+    (manifest.DEFAULT_MANIFEST, "hako.toml"),
+    (_T / "required.txt", "packages/required.txt"),
+    (_T / "wanted.txt", "packages/wanted.txt"),
+    (_T / "required.host.example.txt", "packages/required.HOST.txt.example"),
+    (_T / "wanted.host.example.txt", "packages/wanted.HOST.txt.example"),
+    (_T / "apps.txt", "apps.txt"),
+)
 
 
-def _seed(src: Path, dest: Path, made: list[str]) -> None:
+def _seed(src: Path, root: Path, rel: str, made: list[str]) -> None:
     # User-maintained files are only seeded once and never overwritten
+    dest = root / rel
     if dest.exists():
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
-    made.append(str(dest))
+    made.append(rel)
 
 
-def init(data: Path, url: str | None) -> list[str]:
-    lines = []
-    if gitstore.is_repo(data):
-        lines.append(f"数据仓库已存在: {data}")
-    elif url:
-        if data.exists() and any(data.iterdir()):
-            raise gitstore.GitError(f"{data} 非空且不是 git 仓库, 不能克隆进去")
-        if data.exists():
-            data.rmdir()
-        gitstore.clone(url, data)
-        lines.append(f"已克隆 {url} -> {data}")
-    else:
-        gitstore.init(data)
-        lines.append(f"已新建数据仓库 {data}; 之后可用 git -C {data} remote add origin <地址>")
+def init(url: str | None, branch: str | None) -> list[str]:
+    """Save the remote and make sure its branch exists with the seed files"""
+    cur = config.load()
+    url = url or cur.url
+    if not url:
+        raise gitstore.GitError("需要数据仓库地址: hako init <仓库地址> [--branch hako]")
+    branch = branch or cur.branch
+    config.save(url, branch)
+    lines = [f"数据仓库 {url}, 分支 {branch}; 配置写进 {config.path()}"]
     made: list[str] = []
-    t = manifest.TEMPLATES
-    _seed(manifest.DEFAULT_MANIFEST, data / "hako.toml", made)
-    _seed(t / "required.txt", data / "packages/required.txt", made)
-    _seed(t / "wanted.txt", data / "packages/wanted.txt", made)
-    _seed(t / "required.host.example.txt", data / "packages/required.HOST.txt.example", made)
-    _seed(t / "wanted.host.example.txt", data / "packages/wanted.HOST.txt.example", made)
-    _seed(t / "apps.txt", data / "apps.txt", made)
-    manifest.load(data / "hako.toml")
-    lines += [f"写入 {m}" for m in made]
-    # An empty remote refuses releases, so the first commit goes out before any blob upload
-    if gitstore.head(data) is None and gitstore.commit_all(data, "init hako data"):
-        if gitstore.has_remote(data) and (err := gitstore.push(data)):
-            lines.append(f"警告: 推送失败: {err}")
+    with gitstore.session(url, branch, write=True, create=True) as s:
+        data = s.path
+        if not gitstore.head(data):
+            lines.append(f"远端没有分支 {branch}, 新建为孤儿分支 (不动其他分支)")
+        for src, rel in SEEDS:
+            _seed(src, data, rel, made)
+        manifest.load(data / "hako.toml")
+        # An empty remote refuses releases, so this commit goes out before any blob upload
+        gitstore.commit_all(data, "init hako data")
+    lines += [f"写入 {m}" for m in made] + s.warnings
     lines.append(
         f"主机名 {socket.gethostname()}; 主机专属软件写进 packages/required.<主机名>.txt"
         " (必装) 或 packages/wanted.<主机名>.txt"
@@ -61,12 +63,11 @@ def init(data: Path, url: str | None) -> list[str]:
     return lines
 
 
-def unit_text(desc: str, sub: str, data: Path) -> str:
+def unit_text(desc: str, sub: str) -> str:
     pkg_root = Path(__file__).resolve().parent.parent
     return (
         f"[Unit]\nDescription=hako: {desc}\n\n[Service]\nType=oneshot\n"
         f'Environment="PYTHONPATH={pkg_root}"\n'
-        f'Environment="HAKO_DATA={data}"\n'
         f"ExecStart={sys.executable} -m hako {sub}\n"
     )
 
@@ -83,13 +84,13 @@ def _remove_old(unit_dir: Path, lines: list[str]) -> None:
                 lines.append(f"删除旧单元 {path}")
 
 
-def install_timer(data: Path) -> tuple[bool, list[str]]:
+def install_timer() -> tuple[bool, list[str]]:
     unit_dir = Path.home() / ".config/systemd/user"
     unit_dir.mkdir(parents=True, exist_ok=True)
     lines: list[str] = []
     _remove_old(unit_dir, lines)
     for name, (desc, sub, timer) in UNITS.items():
-        (unit_dir / f"{name}.service").write_text(unit_text(desc, sub, data), encoding="utf-8")
+        (unit_dir / f"{name}.service").write_text(unit_text(desc, sub), encoding="utf-8")
         timer_body = f"[Unit]\nDescription=hako: {desc} 定时器\n\n{timer}\n[Install]\n"
         (unit_dir / f"{name}.timer").write_text(
             timer_body + "WantedBy=timers.target\n", encoding="utf-8"

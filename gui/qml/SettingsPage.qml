@@ -1,4 +1,4 @@
-// 设置: where the data lives, theme, auto backup, and the GUI's own updates.
+// 设置: where the data lives (remote + branch), theme, auto backup, and the GUI's own updates.
 import QtQuick
 import QtQuick.Layouts
 import HxUi
@@ -17,8 +17,8 @@ Page {
     Card {
         Layout.fillWidth: true
         title: "数据"
-        KeyValueRow { key: "数据仓库目录"; value: page.st ? page.st.data_dir : "—"; mono: true; copyable: true }
-        KeyValueRow { key: "远端仓库"; value: page.st && page.st.remote ? page.st.remote : "未设置"; mono: true; copyable: true }
+        KeyValueRow { key: "数据仓库"; value: page.st && page.st.remote ? page.st.remote : "未设置, 运行 hako init"; mono: true; copyable: true }
+        KeyValueRow { key: "分支"; value: page.st && page.st.branch ? page.st.branch : "—"; mono: true }
         KeyValueRow {
             key: "当前提交"
             value: page.st && page.st.head ? page.st.head.sha + "  " + page.st.head.subject : "—"

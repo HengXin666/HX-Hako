@@ -6,10 +6,23 @@ and an error object always carries "error" and "code" (docs/cli-json.md)
 
 import argparse
 import json
+import os
 import sys
-from pathlib import Path
 
-from . import auto, capture, doctor, gitstore, health, info, install, manifest, restore, state
+from . import (
+    auto,
+    capture,
+    config,
+    doctor,
+    gitstore,
+    health,
+    info,
+    install,
+    manifest,
+    restore,
+    state,
+)
+from .config import Remote
 
 
 def _modules(raw: str | None) -> set[str] | None:
@@ -31,25 +44,25 @@ def _ok(detail: list[str], ok: bool = True) -> Out:
     return 0, {"ok": ok, "detail": "\n".join(detail)}, "\n".join(detail)
 
 
-def cmd_init(a, data: Path) -> Out:
-    return _ok(install.init(data, a.url))
+def cmd_init(a, r: Remote) -> Out:
+    return _ok(install.init(a.url, a.branch))
 
 
-def cmd_capture(a, data: Path) -> Out:
-    code, result = capture.run(data, _modules(a.only), a.dry_run)
+def cmd_capture(a, r: Remote) -> Out:
+    code, result = capture.run(r, _modules(a.only), a.dry_run)
     return code, result, capture.format_text(result)
 
 
-def cmd_restore(a, data: Path) -> Out:
-    code, result = restore.run(data, a.at, a.latest, _modules(a.only), a.dry_run)
+def cmd_restore(a, r: Remote) -> Out:
+    code, result = restore.run(r, a.at, a.latest, _modules(a.only), a.dry_run)
     return code, result, restore.format_text(result)
 
 
-def cmd_health(a, data: Path) -> Out:
-    return _ok(health.run(data))
+def cmd_health(a, r: Remote) -> Out:
+    return _ok(health.run(r))
 
 
-def cmd_ack(a, data: Path) -> Out:
+def cmd_ack(a, r: Remote) -> Out:
     st = state.load()
     was = st.get("paused")
     st["paused"], st["paused_reason"] = False, ""
@@ -57,47 +70,48 @@ def cmd_ack(a, data: Path) -> Out:
     return _ok(["已恢复自动抓取" if was else "本来就没有暂停"])
 
 
-def cmd_status(a, data: Path) -> Out:
-    s = info.status(data)
+def cmd_status(a, r: Remote) -> Out:
+    if a.refresh:
+        info.refresh(r)
+    s = info.status(r)
     return 0, s, info.format_status(s)
 
 
-def cmd_history(a, data: Path) -> Out:
-    if not gitstore.is_repo(data):
-        msg = f"{data} 不是数据仓库, 先运行 hako init"
+def cmd_history(a, r: Remote) -> Out:
+    if not r.url:
+        msg = "还没有配置数据仓库, 先运行 hako init <仓库地址>"
         return 1, {"error": msg, "code": 1}, msg
-    rows = info.history(data, a.n)
+    if a.refresh:
+        info.refresh(r)
+    rows = info.history(r, a.n)
     return 0, rows, info.format_history(rows)
 
 
-def cmd_doctor(a, data: Path) -> Out:
+def cmd_doctor(a, r: Remote) -> Out:
     result = doctor.run()
     return (1 if result["level"] == "fail" else 0), result, doctor.format_text(result)
 
 
-def cmd_auto(a, data: Path) -> Out:
-    code, result = auto.run(data, force=a.force)
+def cmd_auto(a, r: Remote) -> Out:
+    code, result = auto.run(r, force=a.force)
     return code, result, auto.format_text(result)
 
 
-def cmd_install_timer(a, data: Path) -> Out:
-    ok, lines = install.install_timer(data)
+def cmd_install_timer(a, r: Remote) -> Out:
+    ok, lines = install.install_timer()
     code, obj, text = _ok(lines, ok)
     return (0 if ok else 1), obj, text
 
 
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--data", default=argparse.SUPPRESS, help="数据仓库目录")
     common.add_argument("--json", action="store_true", help="输出 JSON")
     p = argparse.ArgumentParser(prog="hako", description="备份和恢复开发与桌面环境")
-    p.add_argument(
-        "--data", default=None, help="数据仓库目录, 默认 $HAKO_DATA 或 ~/.local/share/hako/data"
-    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    s = sub.add_parser("init", parents=[common], help="克隆或新建数据仓库")
-    s.add_argument("url", nargs="?", help="数据仓库的 git 地址")
+    s = sub.add_parser("init", parents=[common], help="设置数据仓库并建好 hako 分支")
+    s.add_argument("url", nargs="?", help="数据仓库的 git 地址, 不给就用已保存的")
+    s.add_argument("--branch", help=f"数据分支, 默认 {config.DEFAULT_BRANCH}")
     s.set_defaults(fn=cmd_init)
 
     s = sub.add_parser("capture", parents=[common], help="抓取当前环境并提交")
@@ -105,7 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--only", help="只处理这些模块, 逗号分隔")
     s.set_defaults(fn=cmd_capture)
 
-    s = sub.add_parser("restore", parents=[common], help="恢复快照, 默认取最新的 good/*")
+    s = sub.add_parser("restore", parents=[common], help="恢复快照, 默认取最新的 hako/good/*")
     s.add_argument("--at", help="指定版本 (提交, 标签)")
     s.add_argument("--latest", action="store_true", help="取最新提交而不是 good 快照")
     s.add_argument("--only", help="只恢复这些模块, 逗号分隔")
@@ -114,6 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("history", parents=[common], help="快照历史, 新到旧")
     s.add_argument("-n", type=int, default=30, help="最多几条, 默认 30")
+    s.add_argument("--refresh", action="store_true", help="先从远端刷新本地缓存")
     s.set_defaults(fn=cmd_history)
 
     s = sub.add_parser("auto", parents=[common], help="每日定时器调用: 健康检查, 自检, 抓取")
@@ -124,19 +139,22 @@ def build_parser() -> argparse.ArgumentParser:
         ("health", cmd_health, "判断本次启动是否健康并打标签"),
         ("ack", cmd_ack, "确认系统正常, 恢复自动抓取"),
         ("install-timer", cmd_install_timer, "安装用户级 systemd 定时器 hako-auto.timer"),
-        ("status", cmd_status, "查看状态"),
         ("doctor", cmd_doctor, "自检内核, 显卡驱动, 启动日志, 磁盘, pacman"),
     ):
         sub.add_parser(name, parents=[common], help=text).set_defaults(fn=fn)
+    s = sub.add_parser("status", parents=[common], help="查看状态 (读本地缓存)")
+    s.add_argument("--refresh", action="store_true", help="先从远端刷新本地缓存")
+    s.set_defaults(fn=cmd_status)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
-    data = Path(a.data).expanduser() if a.data else state.default_data()
+    if os.environ.get("HAKO_DATA"):
+        print("警告: HAKO_DATA 已废弃并被忽略; 数据在 hako init 设置的远端分支上", file=sys.stderr)
     try:
-        code, obj, text = a.fn(a, data.resolve())
-    except (manifest.ManifestError, gitstore.GitError, OSError) as e:
+        code, obj, text = a.fn(a, config.load())
+    except (manifest.ManifestError, gitstore.GitError, OSError, ValueError) as e:
         code, obj, text = 1, {"error": str(e), "code": 1}, f"错误: {e}"
     if a.json:
         print(json.dumps(obj, indent=2, ensure_ascii=False))

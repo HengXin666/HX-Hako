@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import blob, capture, gh, gitstore, ime, manifest, sh, software, state
+from . import blob, cache, capture, config, gh, gitstore, ime, manifest, sh, software, state
 from .manifest import Item
 
 # packages first so experience files land on a system that has the programs
@@ -135,11 +135,13 @@ def restore_blob(item: Item, ctx: Ctx) -> Result:
     ptr = blob.read_pointer(ctx.tree, item.id)
     if not ptr:
         return "skip", "快照里没有这一项"
-    if not ctx.blob_repo:
+    # Pointers name the repo they were uploaded to; older ones fall back to the data remote
+    repo = ptr.get("repo") or ctx.blob_repo
+    if not repo:
         return "warn", "数据仓库没有 GitHub 远端, 下载不了大文件; 重跑会再试"
     dest = blob.target(item, ctx.home)
     with tempfile.TemporaryDirectory(prefix="hako-blob-") as tmp:
-        err = gh.download(ctx.blob_repo, ptr["asset"], Path(tmp))
+        err = gh.download(repo, ptr["asset"], Path(tmp))
         archive = Path(tmp) / ptr["asset"]
         if err or not archive.is_file():
             return "warn", f"下载 {ptr['asset']} 失败, 重跑会再试: {err or '没有文件'}"
@@ -268,9 +270,9 @@ def resolve_rev(data: Path, at: str | None, latest: bool) -> tuple[str | None, s
     if latest:
         sha = gitstore.head(data)
         return (sha, "HEAD") if sha else (None, "数据仓库还没有任何提交")
-    good = gitstore.tags(data, "good/")
+    good = gitstore.tags(data, cache.GOOD)
     if not good:
-        return None, "还没有 good/* 快照; 用 --latest 取最新提交, 或用 --at <版本> 指定"
+        return None, f"还没有 {cache.GOOD}* 快照; 用 --latest 取最新提交, 或用 --at <版本> 指定"
     return gitstore.rev_commit(data, good[0]), good[0]
 
 
@@ -281,29 +283,39 @@ def _step_json(s: Step, done: set[str]) -> dict:
     return out
 
 
+def _checkout(remote: config.Remote, at: str | None, latest: bool, tree: Path) -> tuple:
+    """Extract the chosen snapshot into tree in a read session; (sha, label)"""
+    with gitstore.session(remote.url, remote.branch) as s:
+        sha, label = resolve_rev(s.path, at, latest)
+        if sha:
+            gitstore.extract(s.path, sha, tree)
+    return sha, label
+
+
 def run(
-    data: Path,
+    remote: config.Remote,
     at: str | None = None,
     latest: bool = False,
     only: set[str] | None = None,
     dry: bool = False,
 ) -> tuple[int, dict]:
     """Exit code and a JSON-able result"""
-    if not gitstore.is_repo(data):
-        return 1, {"error": f"{data} 不是数据仓库, 先运行 hako init", "code": 1}
-    sha, label = resolve_rev(data, at, latest)
-    if not sha:
-        return 2, {"error": label, "code": 2}
+    if not remote.url:
+        return 1, {"error": "还没有配置数据仓库, 先运行 hako init <仓库地址>", "code": 1}
     home = Path.home()
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-    repo = gh.slug(gitstore.remote_url(data))
-    result: dict = {"rev": label, "sha": sha, "dry_run": dry, "steps": [], "notes": []}
-    with tempfile.TemporaryDirectory(prefix="hako-") as tmp:
-        tree = Path(tmp)
-        gitstore.extract(data, sha, tree)
+    tmp = gitstore.temp_dir()
+    try:
+        tree = tmp / "tree"
+        tree.mkdir()
+        sha, label = _checkout(remote, at, latest, tree)
+        if not sha:
+            return 2, {"error": label, "code": 2}
+        result: dict = {"rev": label, "sha": sha, "dry_run": dry, "steps": [], "notes": []}
         own = tree / "hako.toml"
         items = manifest.load(own if own.is_file() else manifest.DEFAULT_MANIFEST)
-        ctx = Ctx(home, tree, socket.gethostname(), home / ".hako-displaced" / ts, repo)
+        displaced = home / ".hako-displaced" / ts
+        ctx = Ctx(home, tree, socket.gethostname(), displaced, gh.slug(remote.url))
         steps = plan(items, ctx, only)
         done = state.load_progress(sha)
         if dry:
@@ -325,6 +337,8 @@ def run(
             done.add(s.id)
             state.save_progress(sha, done)
         hint = software.gpu_driver_hint(tree)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     notes = result["notes"]
     if hint:
         notes.append(hint)

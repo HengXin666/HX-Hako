@@ -43,6 +43,8 @@ QtObject {
 
     function refreshAll() { refreshStatus(); refreshHistory(); refreshDoctor(); }
     function refreshStatus() { start("status", "status"); }
+    // Manual refresh re-reads the data branch; startup and post-action refreshes use the local cache
+    function refreshRemote() { start("status", "status", ["--refresh"]); refreshHistory(); refreshDoctor(); }
     function refreshHistory() { start("history", "history", ["-n", "30"]); }
     function refreshDoctor() { start("doctor", "doctor"); }
     function preview() { start("preview", "capture", ["--dry-run"]); }

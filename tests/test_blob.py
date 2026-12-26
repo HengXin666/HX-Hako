@@ -37,7 +37,6 @@ class Blob(HakoCase):
         for target, fn in (
             ("hako.gh.upload", self.upload),
             ("hako.gh.download", self.download),
-            ("hako.gitstore.push", lambda repo, tags=False: None),
         ):
             p = mock.patch(target, fn)
             p.start()
@@ -50,6 +49,7 @@ class Blob(HakoCase):
         return None
 
     def download(self, repo: str, asset: str, dest: Path):
+        self.assertEqual(repo, "me/hx-hako-data")
         shutil.copy(self.release / asset, dest / asset)
         return None
 
@@ -60,7 +60,10 @@ class Blob(HakoCase):
         self.put("dev/far/BuildIn/data.dat", "dict")
         self.init(BLOB)
         if remote:
-            gitstore.git(self.data, "remote", "add", "origin", "git@github.com:me/hx-hako-data.git")
+            # The local bare remote stands in for a GitHub repo
+            p = mock.patch("hako.gh.slug", lambda url: "me/hx-hako-data" if url else None)
+            p.start()
+            self.addCleanup(p.stop)
 
     def test_unchanged_hash_does_not_upload_again(self):
         self.setup_repo()
@@ -91,7 +94,8 @@ class Blob(HakoCase):
         self.assertEqual(new["asset"], f"big-{new['sha256'][:12]}.tar.gz")
         self.assertEqual(self.uploads[-1], new["asset"])
         self.assertEqual((new["files"], new["bytes"]), (2, len("changed") + len("two")))
-        self.assertEqual(sorted(new), ["asset", "bytes", "captured_at", "files", "sha256"])
+        self.assertEqual(sorted(new), ["asset", "bytes", "captured_at", "files", "repo", "sha256"])
+        self.assertEqual(new["repo"], "me/hx-hako-data")
         tracked = gitstore.git(self.data, "ls-files").splitlines()
         self.assertFalse([f for f in tracked if f.endswith(".tar.gz")])
 

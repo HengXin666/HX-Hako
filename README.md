@@ -6,18 +6,24 @@
 
 需要 Python 3.11 以上, 无第三方依赖; 在仓库根目录用 `python3 -m hako`, 或 `pip install -e .` 后用 `hako`. 除 `init` 外每个命令都支持 `--json` (格式见 docs/cli-json.md, 出错时也是 `{"error", "code"}`)
 
+数据存在私有聚合仓库 `__HX-Data__` 的 `hako` 分支上 (一个应用一个分支, main 不放数据). 本机不留数据仓库的副本: 每个命令把分支克隆进临时目录 (`$XDG_RUNTIME_DIR`, 权限 700), 读写, 提交推送 (冲突时 `pull --rebase` 重试 3 次), 然后删掉. 地址和分支在 `~/.config/hako/config.json`, 可用 `HAKO_REMOTE` / `HAKO_BRANCH` 临时覆盖; 旧的 `--data` 和 `HAKO_DATA` 已去掉 (设了 `HAKO_DATA` 只打印一行警告)
+
 ```
-hako init [GIT_URL]          克隆或新建数据仓库 (默认 ~/.local/share/hako/data, 可用 --data 或 HAKO_DATA 改)
+hako init URL [--branch hako]
+                             记下数据仓库地址和分支; 远端没有这个分支就新建为孤儿分支, 写入模板并推送
 hako capture [--dry-run] [--only vscode,ime]
                              抓取体验层并提交; 命中密钥的文件不写入并列出; 暂停时拒绝 (退出码 3)
 hako restore [--at REV | --latest] [--only MODULES] [--dry-run]
-                             默认恢复最新的 good/* 快照; 必装项最先, 再软件, AppImage, 其余体验层;
+                             默认恢复最新的 hako/good/* 快照; 必装项最先, 再软件, AppImage, 其余体验层;
                              被覆盖的文件移到 ~/.hako-displaced/<时间>/; 中断后重跑从断点继续
 hako auto [--force]          每日定时器调用: 健康检查, 自检, 能备份就抓取 (见下)
 hako doctor                  自检内核, 显卡驱动, 启动日志, 磁盘, pacman; 有 fail 时退出码 1
-hako history [-n 30]         快照历史: 每个提交的状态 (good / suspect / candidate / plain) 和改了哪些条目
-hako status                  数据仓库, HEAD, 最新 good, 是否暂停, 观察中的提交, 定时器, 上次自动运行
-hako health                  健康启动计数, 满 3 次且超过 24 小时打 good/*; 上次没正常关机就打 suspect/* 并暂停抓取
+hako history [-n 30] [--refresh]
+                             快照历史: 每个提交的状态 (good / suspect / candidate / plain) 和改了哪些条目
+hako status [--refresh]      数据仓库和分支, HEAD, 最新 good, 是否暂停, 观察中的提交, 定时器, 上次自动运行;
+                             status 和 history 读本地缓存 (~/.local/state/hako/history.json, 只有提交元数据,
+                             每次读写数据仓库后更新), 不联网; --refresh 先从远端刷新
+hako health                  健康启动计数, 满 3 次且超过 24 小时打 hako/good/*; 上次没正常关机就打 hako/suspect/* 并暂停抓取
 hako ack                     确认系统正常, 恢复自动抓取
 hako install-timer           安装并启用 hako-auto.timer (用户级 systemd), 删掉旧的 hako-health 和 hako-capture
 ```
@@ -55,11 +61,11 @@ hako install-timer           安装并启用 hako-auto.timer (用户级 systemd)
 
 ### 大文件 (blob)
 
-`kind = "blob"` 的条目打成 tar.gz 上传到数据仓库 GitHub 远端的 `hako-blobs` Release, git 里只存指针 `blobs/<id>.json`. 内容哈希没变就不上传; 没有 gh 或远端时保留旧指针并给出警告. 恢复时用 `gh release download` 取回
+`kind = "blob"` 的条目打成 tar.gz 上传到数据仓库 GitHub 远端的 `hako-blobs` Release, git 里只存指针 `blobs/<id>.json` (记着上传到哪个仓库 `repo`). 内容哈希没变就不上传; 没有 gh 或远端时保留旧指针并给出警告. 恢复时用 `gh release download` 从指针里的仓库取回, 旧指针没有 `repo` 就用当前远端
 
 ### 手工维护的文件
 
-数据仓库里这些文件 capture 不会覆盖:
+数据分支里这些文件 capture 不会覆盖:
 
 - `hako.toml` 备份清单, src 只能是 $HOME 下的相对路径
 - `packages/required.txt` 和 `packages/required.<主机名>.txt` 必装的软件, 最先安装

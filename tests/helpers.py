@@ -1,4 +1,4 @@
-"""Temp HOME, temp data repo and a fake process layer for hako tests"""
+"""Temp HOME, a local bare repo as the data remote and a fake process layer for hako tests"""
 
 import contextlib
 import io
@@ -11,7 +11,16 @@ import urllib.error
 from pathlib import Path
 from unittest import mock
 
-from hako import cli
+from hako import cli, config, gitstore
+
+IDENT = ["-c", "user.name=t", "-c", "user.email=t@localhost"]
+
+
+def git(*args: str, cwd: Path | None = None) -> str:
+    p = subprocess.run(["git", *IDENT, *args], cwd=cwd, capture_output=True, text=True)
+    if p.returncode:
+        raise AssertionError(f"git {args}: {p.stderr}")
+    return p.stdout.strip()
 
 
 class FakeSh:
@@ -51,10 +60,17 @@ class HakoCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.home = self.tmp / "home"
         self.home.mkdir()
-        self.data = self.tmp / "data"
+        self.run_dir = self.tmp / "run"
+        self.run_dir.mkdir(mode=0o700)
+        self.remote = self.tmp / "remote.git"
         self.boot = "boota"
         self.fake = FakeSh()
-        env = {"HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1"}
+        self._peeks = 0
+        env = {
+            "HOME": str(self.home),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "XDG_RUNTIME_DIR": str(self.run_dir),
+        }
         patches = [
             mock.patch.dict(os.environ, env),
             mock.patch("hako.sh.which", self.fake.which),
@@ -63,10 +79,48 @@ class HakoCase(unittest.TestCase):
             mock.patch("hako.software.fetch_json", _offline),
             mock.patch("hako.health.read_boot_id", lambda: self.boot),
         ]
-        os.environ.pop("HAKO_DATA", None)
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
+        for key in ("HAKO_DATA", "HAKO_REMOTE", "HAKO_BRANCH"):
+            os.environ.pop(key, None)
+        # The aggregate repo: main holds only a README, apps live on their own branches
+        git("init", "-q", "--bare", "-b", "main", str(self.remote))
+        seed = self.tmp / "seed"
+        git("clone", "-q", str(self.remote), str(seed))
+        (seed / "README.md").write_text("main holds no data\n", encoding="utf-8")
+        git("add", "-A", cwd=seed)
+        git("commit", "-q", "-m", "readme", cwd=seed)
+        git("push", "-q", "origin", "HEAD:refs/heads/main", cwd=seed)
+        shutil.rmtree(seed)
+
+    @property
+    def data(self) -> Path:
+        """A fresh clone of the hako branch with its tags, for looking only"""
+        self._peeks += 1
+        dest = self.tmp / f"peek-{self._peeks}"
+        git("clone", "-q", "--single-branch", "--branch", "hako", str(self.remote), str(dest))
+        git("fetch", "-q", "origin", "+refs/tags/*:refs/tags/*", cwd=dest)
+        return dest
+
+    def cfg(self) -> config.Remote:
+        return config.load()
+
+    def tag(self, name: str, sha: str, date: str | None = None) -> None:
+        repo = self.data
+        gitstore.tag(repo, name, sha, date=date)
+        git("push", "-q", "origin", f"refs/tags/{name}", cwd=repo)
+
+    def write_files(self, files: dict[str, str]) -> None:
+        r = self.cfg()
+        with gitstore.session(r.url, r.branch, write=True) as s:
+            for rel, text in files.items():
+                (s.path / rel).parent.mkdir(parents=True, exist_ok=True)
+                (s.path / rel).write_text(text, encoding="utf-8")
+            gitstore.commit_all(s.path, "edit")
+
+    def leftovers(self) -> list[str]:
+        return sorted(p.name for p in self.run_dir.iterdir())
 
     def put(self, rel: str, text: str) -> Path:
         path = self.home / rel
@@ -77,11 +131,11 @@ class HakoCase(unittest.TestCase):
     def hako(self, *args: str) -> tuple[int, str]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = cli.main([*args, "--data", str(self.data)])
+            code = cli.main(list(args))
         return code, out.getvalue()
 
     def init(self, manifest_text: str | None = None) -> None:
-        code, out = self.hako("init")
+        code, out = self.hako("init", str(self.remote))
         self.assertEqual(code, 0, out)
         if manifest_text is not None:
-            (self.data / "hako.toml").write_text(manifest_text, encoding="utf-8")
+            self.write_files({"hako.toml": manifest_text})

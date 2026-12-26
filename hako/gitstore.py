@@ -1,12 +1,19 @@
-"""Thin git wrapper for the data repo"""
+"""Thin git wrapper for the data repo and the temp clone every command works in"""
 
+import contextlib
 import io
 import os
+import shutil
 import subprocess
 import tarfile
+import tempfile
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 
 _IDENT = ["-c", "user.name=hako", "-c", "user.email=hako@localhost"]
+TAG_NS = "hako/"
+RETRIES = 3
 
 
 class GitError(RuntimeError):
@@ -30,35 +37,8 @@ def _ident(repo: Path) -> list[str]:
     return [] if _run(repo, ["config", "user.email"]).stdout.strip() else _IDENT
 
 
-def is_repo(repo: Path) -> bool:
-    return (repo / ".git").exists()
-
-
-def init(repo: Path) -> None:
-    repo.mkdir(parents=True, exist_ok=True)
-    git(repo, "init", "-q", "-b", "main")
-
-
-def clone(url: str, repo: Path) -> None:
-    repo.parent.mkdir(parents=True, exist_ok=True)
-    p = subprocess.run(["git", "clone", "-q", url, str(repo)], capture_output=True, text=True)
-    if p.returncode:
-        raise GitError(f"git clone {url}: {p.stderr.strip()}")
-
-
 def head(repo: Path) -> str | None:
     p = _run(repo, ["rev-parse", "--verify", "-q", "HEAD"])
-    return p.stdout.strip() or None
-
-
-def has_remote(repo: Path) -> bool:
-    return bool(_run(repo, ["remote"]).stdout.strip())
-
-
-def remote_url(repo: Path) -> str | None:
-    p = _run(repo, ["remote", "get-url", "origin"])
-    if p.returncode:
-        return None
     return p.stdout.strip() or None
 
 
@@ -89,7 +69,7 @@ def log_changes(repo: Path, n: int) -> list[dict]:
 def tags_by_commit(repo: Path) -> dict[str, list[str]]:
     """Commit sha -> tag names, annotated or not"""
     fmt = "--format=%(refname:short)%09%(objectname)%09%(*objectname)"
-    out = git(repo, "for-each-ref", "--sort=refname", fmt, "refs/tags")
+    out = git(repo, "for-each-ref", "--sort=refname", fmt, f"refs/tags/{TAG_NS}")
     found: dict[str, list[str]] = {}
     for line in out.splitlines():
         name, obj, peeled = (line.split("\t") + ["", ""])[:3]
@@ -109,12 +89,6 @@ def commit_all(repo: Path, msg: str) -> str | None:
         return None
     git(repo, *_ident(repo), "commit", "-q", "-m", msg)
     return head(repo)
-
-
-def push(repo: Path, tags: bool = False) -> str | None:
-    """Error text, or None on success"""
-    p = _run(repo, ["push", "-q", "--tags"] if tags else ["push", "-q", "-u", "origin", "HEAD"])
-    return (p.stderr.strip() or "push 失败") if p.returncode else None
 
 
 def tag(repo: Path, name: str, sha: str, date: str | None = None) -> None:
@@ -160,3 +134,131 @@ def extract(repo: Path, sha: str, dest: Path) -> None:
         raise GitError(f"git archive {sha}: {p.stderr.decode(errors='replace').strip()}")
     with tarfile.open(fileobj=io.BytesIO(p.stdout)) as tf:
         tf.extractall(dest, filter="data")
+
+
+def temp_dir(prefix: str = "hako-") -> Path:
+    """Private dir (mkdtemp makes it 700) under $XDG_RUNTIME_DIR when that exists"""
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=base if base and os.path.isdir(base) else None))
+
+
+def _top(args: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], capture_output=True, text=True)
+
+
+def remote_has_branch(url: str, branch: str) -> bool:
+    p = _top(["ls-remote", "--exit-code", "--heads", url, f"refs/heads/{branch}"])
+    if p.returncode == 2:
+        return False
+    if p.returncode:
+        raise GitError(f"连不上数据仓库 {url}: {p.stderr.strip()}")
+    return True
+
+
+@dataclass
+class Session:
+    """A temp clone of one branch; renamed maps commits made here to their pushed sha"""
+
+    path: Path
+    url: str
+    branch: str
+    warnings: list[str] = field(default_factory=list)
+    renamed: dict[str, str] = field(default_factory=dict)
+
+    def final(self, sha: str | None) -> str | None:
+        return self.renamed.get(sha, sha) if sha else sha
+
+
+def _clone(s: Session) -> None:
+    args = ["clone", "-q", "--filter=blob:none", "--single-branch", "--no-tags"]
+    p = _top([*args, "--branch", s.branch, s.url, str(s.path)])
+    if p.returncode:
+        raise GitError(f"git clone {s.url} ({s.branch}): {p.stderr.strip()}")
+    # Only hako's own tags; other apps on the aggregate repo keep theirs
+    git(s.path, "fetch", "-q", "origin", f"+refs/tags/{TAG_NS}*:refs/tags/{TAG_NS}*")
+
+
+def _orphan(s: Session) -> None:
+    s.path.mkdir(parents=True)
+    git(s.path, "init", "-q", "-b", s.branch)
+    git(s.path, "remote", "add", "origin", s.url)
+
+
+def _ahead(repo: Path, branch: str) -> list[str]:
+    """Local commits the remote branch lacks, oldest first"""
+    base = f"refs/remotes/origin/{branch}"
+    if not head(repo):
+        return []
+    if _run(repo, ["rev-parse", "-q", "--verify", base]).returncode:
+        return git(repo, "rev-list", "--reverse", "HEAD").splitlines()
+    return git(repo, "rev-list", "--reverse", f"{base}..HEAD").splitlines()
+
+
+def _push_branch(repo: Path, branch: str) -> str | None:
+    """Error text, or None on success"""
+    p = _run(repo, ["push", "-q", "origin", f"HEAD:refs/heads/{branch}"])
+    return (p.stderr.strip() or "push 失败") if p.returncode else None
+
+
+def _rebase(s: Session) -> None:
+    old = _ahead(s.path, s.branch)
+    # -X theirs: where both sides changed a hunk, this machine's commit being replayed wins
+    pull = ["pull", "-q", "--rebase", "-X", "theirs", "--no-tags", "origin", s.branch]
+    p = _run(s.path, [*_ident(s.path), *pull])
+    if p.returncode:
+        _run(s.path, ["rebase", "--abort"])
+        raise GitError(f"git pull --rebase {s.branch}: {p.stderr.strip()}")
+    for o, n in zip(old, _ahead(s.path, s.branch), strict=False):
+        for k in [k for k, v in s.renamed.items() if v == o] or [o]:
+            s.renamed[k] = n
+
+
+def _publish(s: Session, before: set[str]) -> None:
+    commit_all(s.path, "hako: update")
+    if _ahead(s.path, s.branch):
+        for attempt in range(RETRIES + 1):
+            err = _push_branch(s.path, s.branch)
+            if not err:
+                break
+            if attempt == RETRIES:
+                raise GitError(f"推送 {s.branch} 失败 (已重试 {RETRIES} 次): {err}")
+            _rebase(s)
+    new = [t for t in tags(s.path, TAG_NS) if t not in before]
+    if new:
+        p = _run(s.path, ["push", "-q", "origin", *(f"refs/tags/{t}:refs/tags/{t}" for t in new)])
+        if p.returncode:
+            s.warnings.append(f"推送标签失败: {p.stderr.strip() or 'push 失败'}")
+
+
+# HX-Git-DB temp-session pattern, reimplemented (not a dep): needs tags/history/archive, stdlib
+@contextlib.contextmanager
+def session(
+    url: str | None, branch: str, write: bool = False, create: bool = False
+) -> Iterator[Session]:
+    """Clone the branch into a temp dir; on clean exit push (when write) and refresh the cache
+
+    The temp dir is always deleted, also when the body raises; nothing is pushed then
+    """
+    if not url:
+        raise GitError("还没有配置数据仓库, 先运行 hako init <仓库地址>")
+    tmp = temp_dir()
+    try:
+        s = Session(tmp / "repo", url, branch)
+        if remote_has_branch(url, branch):
+            _clone(s)
+        elif create:
+            _orphan(s)
+        else:
+            raise GitError(f"{url} 上没有分支 {branch}, 先运行 hako init {url}")
+        before = set(tags(s.path, TAG_NS))
+        yield s
+        if write:
+            _publish(s, before)
+        from . import cache  # cache reads the clone through this module
+
+        try:
+            cache.refresh(s)
+        except (GitError, OSError, ValueError) as e:
+            s.warnings.append(f"刷新本地历史缓存失败: {e}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

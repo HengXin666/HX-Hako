@@ -50,22 +50,20 @@ class CaptureRestore(HakoCase):
             ".config/kwinoutputconfig.json",
         ):
             self.put(rel, "x")
-        self.init()
-        (self.data / "hako.toml").write_text(
-            manifest.DEFAULT_MANIFEST.read_text() + PROJ, encoding="utf-8"
-        )
+        self.init(manifest.DEFAULT_MANIFEST.read_text() + PROJ)
 
         code, out = self.hako("capture")
 
         self.assertEqual(code, 0, out)
+        data = self.data
         got = sorted(
-            p.relative_to(self.data / "files/proj").as_posix()
-            for p in (self.data / "files/proj").rglob("*")
+            p.relative_to(data / "files/proj").as_posix()
+            for p in (data / "files/proj").rglob("*")
             if p.is_file()
         )
         self.assertEqual(got, ["a.txt", "keep/z.txt"])
-        self.assertTrue((self.data / "files/kde-look/kdeglobals").is_file())
-        self.assertFalse((self.data / "files/kde-look/kwinoutputconfig.json").exists())
+        self.assertTrue((data / "files/kde-look/kdeglobals").is_file())
+        self.assertFalse((data / "files/kde-look/kwinoutputconfig.json").exists())
 
     def test_secret_file_not_captured_and_reported(self):
         self.put("proj/key.txt", "OPENAI=sk-" + "a" * 30 + "\n")
@@ -79,8 +77,9 @@ class CaptureRestore(HakoCase):
         self.assertEqual(len(item["secrets"]), 1)
         self.assertIn("key.txt", item["secrets"][0])
         self.assertNotIn("a" * 30, out)
-        self.assertFalse((self.data / "files/proj/key.txt").exists())
-        self.assertTrue((self.data / "files/proj/ok.txt").exists())
+        data = self.data
+        self.assertFalse((data / "files/proj/key.txt").exists())
+        self.assertTrue((data / "files/proj/ok.txt").exists())
 
     def test_dry_run_writes_nothing(self):
         self.put("proj/a.txt", "x")
@@ -103,7 +102,9 @@ class CaptureRestore(HakoCase):
         self.assertEqual(code, 2, out)
         self.assertIn("--latest", out)
 
-        gitstore.tag(self.data, "good/20260101-0000-old", v1, date="2026-01-01T00:00:00Z")
+        # Older plain good/ tags from before the hako/ namespace are ignored
+        self.tag("good/20991231-0000-other", gitstore.head(self.data))
+        self.tag("hako/good/20260101-0000-old", v1, date="2026-01-01T00:00:00Z")
         self.put("proj/a.txt", "v2")
         self.hako("capture")
         self.assertNotEqual(gitstore.head(self.data), v1)

@@ -2,18 +2,17 @@
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
-from . import capture, doctor, health, state
+from . import capture, config, doctor, gitstore, health, manifest, state
 
 MIN_GAP = timedelta(hours=20)
 RESULTS = ("captured", "unchanged", "skipped", "failed")
 
 
-def _health(data: Path, probes: health.Probes | None) -> str:
+def _health(remote: config.Remote, probes: health.Probes | None) -> str:
     try:
-        return "; ".join(health.run(data, probes)) or "ok"
-    except (OSError, ValueError) as e:
+        return "; ".join(health.run(remote, probes)) or "ok"
+    except (OSError, ValueError, gitstore.GitError) as e:
         return f"健康检查出错: {e}"
 
 
@@ -35,15 +34,15 @@ def decide(st: dict, level: str, uptime: float, now: datetime, force: bool) -> s
 
 
 def run(
-    data: Path,
+    remote: config.Remote,
     force: bool = False,
     probes: health.Probes | None = None,
     doctor_probes: doctor.Sys | None = None,
     now: datetime | None = None,
-    capture_fn: Callable[[Path], tuple[int, dict]] = capture.run,
+    capture_fn: Callable[[config.Remote], tuple[int, dict]] = capture.run,
 ) -> tuple[int, dict]:
     now = now or datetime.now(UTC)
-    h = _health(data, probes)
+    h = _health(remote, probes)
     doc = doctor.run(doctor_probes)
     try:
         uptime = (probes or health.Probes()).uptime()
@@ -57,7 +56,10 @@ def run(
     if reason:
         out["detail"] = reason
     else:
-        code, res = capture_fn(data)
+        try:
+            code, res = capture_fn(remote)
+        except (OSError, manifest.ManifestError, gitstore.GitError) as e:
+            code, res = 1, {"error": str(e)}
         if code or "error" in res:
             out["result"], out["detail"] = "failed", res.get("error", f"退出码 {code}")
         else:

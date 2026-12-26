@@ -69,7 +69,7 @@ AppWindow {
         IconButton {
             iconName: "refresh-cw"
             tip: "刷新"
-            onClicked: appStore.refreshAll()
+            onClicked: appStore.refreshRemote()
         },
         IconButton {
             iconName: Theme.dark ? "sun" : "moon"

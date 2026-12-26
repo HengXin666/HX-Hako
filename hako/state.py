@@ -1,7 +1,6 @@
 """Machine-local state: pause flag, health tracking, restore progress"""
 
 import json
-import os
 from pathlib import Path
 
 
@@ -9,16 +8,11 @@ def state_dir() -> Path:
     return Path.home() / ".local/state/hako"
 
 
-def default_data() -> Path:
-    env = os.environ.get("HAKO_DATA")
-    return Path(env).expanduser() if env else Path.home() / ".local/share/hako/data"
-
-
 def _empty() -> dict:
     return {"paused": False, "paused_reason": "", "health": {}, "counted_boots": []}
 
 
-def _write(path: Path, obj: dict) -> None:
+def write_json(path: Path, obj: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -34,7 +28,7 @@ def load() -> dict:
 
 
 def save(st: dict) -> None:
-    _write(state_dir() / "state.json", st)
+    write_json(state_dir() / "state.json", st)
 
 
 def progress_path(sha: str) -> Path:
@@ -49,4 +43,4 @@ def load_progress(sha: str) -> set[str]:
 
 
 def save_progress(sha: str, done: set[str]) -> None:
-    _write(progress_path(sha), {"sha": sha, "done": sorted(done)})
+    write_json(progress_path(sha), {"sha": sha, "done": sorted(done)})

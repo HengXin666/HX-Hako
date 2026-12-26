@@ -23,6 +23,8 @@ class Contract(HakoCase):
         s = json.loads(out)
         for key in ("data_dir", "remote", "head", "newest_good", "paused", "paused_reason"):
             self.assertIn(key, s)
+        self.assertIsNone(s["data_dir"])
+        self.assertEqual((s["remote"], s["branch"]), (str(self.remote), "hako"))
         self.assertEqual(sorted(s["head"]), ["date", "sha", "subject"])
         self.assertIsNone(s["newest_good"])
         self.assertIsNone(s["last_auto"])
@@ -43,15 +45,15 @@ class Contract(HakoCase):
             self.put("proj/a.txt", v)
             self.hako("capture")
             shas.append(gitstore.head(self.data))
-        gitstore.tag(self.data, f"good/20260101-0000-{shas[0][:8]}", shas[0])
-        gitstore.tag(self.data, f"suspect/20260102-{shas[1][:8]}", shas[1])
+        self.tag(f"hako/good/20260101-0000-{shas[0][:8]}", shas[0])
+        self.tag(f"hako/suspect/20260102-{shas[1][:8]}", shas[1])
         st = state.load()
         st["health"].pop(first)
         st["health"].pop(shas[0])
         st["health"].pop(shas[1])
         state.save(st)
 
-        code, out = self.hako("history", "--json", "-n", "10")
+        code, out = self.hako("history", "--json", "-n", "10", "--refresh")
 
         self.assertEqual(code, 0, out)
         rows = json.loads(out)
@@ -62,7 +64,7 @@ class Contract(HakoCase):
             sorted(rows[0]), ["changed", "date", "host", "sha", "state", "subject", "tags"]
         )
         self.assertIn("proj", rows[0]["changed"])
-        self.assertEqual(rows[2]["tags"], [f"good/20260101-0000-{shas[0][:8]}"])
+        self.assertEqual(rows[2]["tags"], [f"hako/good/20260101-0000-{shas[0][:8]}"])
 
     def test_error_is_json_with_code(self):
         self.put("proj/a.txt", "x")

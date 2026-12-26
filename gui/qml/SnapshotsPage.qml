@@ -18,7 +18,7 @@ Page {
             text: "刷新"
             iconName: "refresh-cw"
             loading: page.store.isBusy("history")
-            onClicked: page.store.refreshHistory()
+            onClicked: page.store.refreshRemote()
         }
     ]
 

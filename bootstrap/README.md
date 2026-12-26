@@ -32,7 +32,7 @@ curl -L <owner>.github.io/HX-Hako | bash
 | `--user NAME` | 用户名, 默认取 home 里的, 否则 `hx` |
 | `--host NAME` | 主机名, 默认取旧系统的, 否则 `archlinux` |
 | `--owner NAME` | HX-Hako 的 GitHub 用户; 只有直接跑仓库里未部署的 install.sh 才需要 |
-| `--data URL` | Hako 数据仓库; 不给就在首次登录时弹窗问 |
+| `--data URL` | 数据仓库地址 (默认 `__HX-Data__`, 分支 hako); 不给就在首次登录时弹窗问, 默认值按 gh 登录名填好 |
 | `--yes` | 跳过菜单和 `yes` 确认 (密码照样问) |
 | `--dry-run` | 只打印命令, 什么都不改 |
 

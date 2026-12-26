@@ -5,16 +5,19 @@
 ## 数据形状
 
 - 清单 `hako.toml`: 条目登记表, 每条 `id`, `module` (vscode / agents / desktop / shell / packages / apps), `kind` (file / dir / command), `src` (相对 `~`), `include` / `exclude` 通配, `secret_scan` (默认开), `hosts` (空表示所有主机)
-- 数据仓库: 一个私有 git 仓库, 树里是 `files/<id>/...` 和 `packages/*.txt`, `apps.txt`, `meta.json` (主机名, 内核, 抓取时间, 本次启动 id). 每次 capture 是一个提交; git 就是版本库
-- 健康标记: git 标签. `good/<日期>` 表示这份经过验证, `suspect/<日期>` 表示抓取后那次启动没有正常关机
+- 数据仓库: 私有聚合仓库 `__HX-Data__` 的 `hako` 分支 (孤儿分支, 一个应用一个分支, main 只放 README). 树里是 `files/<id>/...` 和 `packages/*.txt`, `apps.txt`, `meta.json` (主机名, 内核, 抓取时间, 本次启动 id). 每次 capture 是一个提交; git 就是版本库
+- 只临时读写: 每个命令把分支 `--filter=blob:none --single-branch` 克隆进临时目录 (`$XDG_RUNTIME_DIR`, 权限 700), 写的命令提交后推送 (被别的机器抢先就 `pull --rebase` 重试 3 次, 同一处改动以本机这次为准), 结束时删掉临时目录, 出错也删. 与 HX-Git-DB 同一套做法, 但自己实现: hako 要标签, 历史和 `git archive`, 且只用标准库. 为什么: 聚合仓库的约定是主分支不放数据, 任何时候只临时读写; 私域内容不在本机留副本, 换机器或重装时也没有一份旧克隆需要同步
+- 本机只留状态: `~/.local/state/hako/` 下的 state.json (暂停, 健康计数), 恢复进度, 以及元数据缓存 history.json (提交的 sha, 时间, 标题, 主机, 标签, 改了哪些条目; 不含文件内容). 每次会话结束刷新缓存, `status` / `history` 默认读它, 不联网 (GUI 靠它秒开), `--refresh` 才去远端
+- 健康标记: git 标签, 带 `hako/` 前缀以免和聚合仓库里别的应用冲突, 也只拉取和推送 `hako/*`. `hako/good/<日期>` 表示这份经过验证, `hako/suspect/<日期>` 表示抓取后那次启动没有正常关机
+- 大文件: 同一个远端仓库的 Release `hako-blobs`, 指针里记 `repo` (owner/name)
 
 ## 防循环暴毙
 
 三层, 由外到内
 
 1. 只备份体验层. 系统层 (驱动, 内核, fstab, 引导, `/etc`) 不进备份, 每次重建都用发行版默认值; 清单里写到这些路径会被代码里的拒收表直接拒掉
-2. 恢复默认取最近的 `good/*`, 不取最新提交. 一份提交要变成 good, 需要: 抓取之后至少 3 次健康启动, 且距抓取超过 24 小时. 健康启动 = 上一次启动以 `Journal stopped` 正常结束, 且本次登录 15 分钟后 plasmashell 还在跑. `hako health` 由用户级 systemd 定时器调用
-3. 上一次启动异常结束时: 那次启动期间产生的提交打 `suspect/*`, 并暂停自动抓取, 直到 `hako ack`. 这样坏状态进不了 good, 恢复也不会选到它
+2. 恢复默认取最近的 `hako/good/*`, 不取最新提交. 一份提交要变成 good, 需要: 抓取之后至少 3 次健康启动, 且距抓取超过 24 小时. 健康启动 = 上一次启动以 `Journal stopped` 正常结束, 且本次登录 15 分钟后 plasmashell 还在跑. `hako health` 由用户级 systemd 定时器调用
+3. 上一次启动异常结束时: 那次启动期间产生的提交打 `hako/suspect/*`, 并暂停自动抓取, 直到 `hako ack`. 这样坏状态进不了 good, 恢复也不会选到它
 
 恢复按模块分段, 每段完成写入进度文件, 重跑从断点继续 (幂等). 某个模块恢复后出问题, `hako restore --only <模块> --at <提交>` 单独退回
 

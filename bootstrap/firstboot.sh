@@ -10,7 +10,9 @@ ENV_FILE=$CFG/hako/bootstrap.env
 AUTOSTART=$CFG/autostart/hako-firstboot.desktop
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/hako
 LOG=$STATE_DIR/firstboot.log
-DATA_DIR=${HAKO_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/hako/data}
+# 数据在私有聚合仓库的一个分支上, 每个 hako 命令临时克隆, 本机不留副本
+DATA_BRANCH=${HAKO_BRANCH:-hako}
+LEGACY_DATA=${XDG_DATA_HOME:-$HOME/.local/share}/hako/data
 # 旧版引导留下的免密文件; 新版不再创建, 这里只负责清理
 SUDOERS_TMP=/etc/sudoers.d/90-hako-firstboot
 LEGACY_UNIT=hako-firstboot.service
@@ -131,42 +133,54 @@ log "==== hako firstboot $(date '+%F %T') ===="
 
 wait_network
 
-# 1. 数据仓库
-if ! is_done init; then
-	if [[ -d $DATA_DIR/.git ]]; then
-		log "保留的 home 里已有数据仓库 $DATA_DIR, 拉取最新"
-		git -C "$DATA_DIR" pull --ff-only || log "提示: git pull 失败, 用本地已有的版本"
-		git -C "$DATA_DIR" fetch --tags || true
-		hako init || fail "hako init 失败"
-	else
-		url=${HAKO_DATA_URL:-}
-		if [[ -z $url ]]; then
-			owner=${HAKO_OWNER:-$(git -C "$TOOL_DIR" remote get-url origin 2>/dev/null | sed -E 's#.*github\.com[:/]([^/]+)/.*#\1#')}
-			url=$(ask_text "Hako 数据仓库地址 (私有仓库也行, 下一步会登录 GitHub)" "https://github.com/${owner:-OWNER}/hx-hako-data.git") ||
-				fail "没有数据仓库地址"
-			[[ -n $url ]] || fail "没有数据仓库地址"
-			save_env HAKO_DATA_URL "$url"
-		fi
-		log "克隆数据仓库: $url"
-		until hako init "$url"; do
-			log "克隆失败, 多半是私有仓库需要 GitHub 登录"
-			if has gh && ask_yesno "克隆 $url 失败. 现在在这个窗口里运行 gh auth login 登录 GitHub 吗?"; then
-				gh auth login && gh auth setup-git || log "gh 登录没有完成"
-			elif ! ask_yesno "再试一次克隆吗?"; then
-				fail "克隆数据仓库失败"
-			fi
-		done
+gh_auth() {
+	if ! { gh auth login && gh auth setup-git; }; then
+		log "gh 登录没有完成"
 	fi
+}
+
+GH_LOGIN=
+gh_login() { # 私有仓库要先登录; 登录名写进 GH_LOGIN (没登录时为空)
+	has gh || return 0
+	if ! gh auth status >/dev/null 2>&1 &&
+		ask_yesno "数据仓库是私有的. 现在在这个窗口里运行 gh auth login 登录 GitHub 吗?"; then
+		gh_auth
+	fi
+	GH_LOGIN=$(gh api user -q .login 2>/dev/null) || GH_LOGIN=
+}
+
+# 1. 数据仓库: 只记下地址和分支 (hako init 在远端没有这个分支时新建孤儿分支)
+if ! is_done init; then
+	[[ -d $LEGACY_DATA/.git ]] &&
+		log "提示: 旧版的本地数据仓库 $LEGACY_DATA 不再使用; 确认内容已推送后可以手动删除"
+	url=${HAKO_DATA_URL:-}
+	if [[ -z $url ]]; then
+		gh_login
+		owner=${GH_LOGIN:-${HAKO_OWNER:-$(git -C "$TOOL_DIR" remote get-url origin 2>/dev/null | sed -E 's#.*github\.com[:/]([^/]+)/.*#\1#')}}
+		url=$(ask_text "Hako 数据仓库地址 (私有聚合仓库, 数据放在 $DATA_BRANCH 分支)" "https://github.com/${owner:-OWNER}/__HX-Data__.git") ||
+			fail "没有数据仓库地址"
+		[[ -n $url ]] || fail "没有数据仓库地址"
+		save_env HAKO_DATA_URL "$url"
+	fi
+	log "数据仓库: $url, 分支 $DATA_BRANCH"
+	until hako init "$url" --branch "$DATA_BRANCH"; do
+		log "连不上数据仓库, 多半是私有仓库需要 GitHub 登录"
+		if has gh && ask_yesno "读取 $url 失败. 现在在这个窗口里运行 gh auth login 登录 GitHub 吗?"; then
+			gh_auth
+		elif ! ask_yesno "再试一次吗?"; then
+			fail "读取数据仓库失败"
+		fi
+	done
 	done_mark init
 fi
 
-# 2. 恢复: 默认取最近的 good/* 快照; 没有时只有用户明确同意才用最新提交
+# 2. 恢复: 默认取最近的 hako/good/* 快照; 没有时只有用户明确同意才用最新提交
 if ! is_done restore; then
 	log "hako restore (装软件时 sudo 会在这里问密码)"
 	rc=0
 	hako restore || rc=$?
 	if [[ $rc == 2 ]]; then
-		if ask_yesno "数据仓库里还没有验证过的快照 (good/*).
+		if ask_yesno "数据仓库里还没有验证过的快照 (hako/good/*).
 用最新提交恢复吗? 只有确认最新的备份是好的才选 是."; then
 			log "用户选择 hako restore --latest"
 			rc=0

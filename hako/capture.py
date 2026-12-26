@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import blob, gh, gitstore, health, manifest, secrets, sh, state
+from . import blob, config, gh, gitstore, health, manifest, secrets, sh, state
 from .manifest import Item
 
 CODE_CLIS = ("code", "code-oss", "codium")
@@ -50,6 +50,7 @@ class Ctx:
     home: Path
     data: Path
     dry: bool
+    blob_repo: str | None = None
 
 
 def _current(dest: Path) -> dict[str, bytes]:
@@ -171,7 +172,7 @@ def capture_blob(item: Item, ctx: Ctx, rep: Report) -> None:
     rep.changed = not old or old.get("sha256") != sha
     if ctx.dry or not rep.changed:
         return
-    repo = gh.slug(gitstore.remote_url(ctx.data))
+    repo = ctx.blob_repo
     if not repo or not sh.which("gh"):
         rep.changed = False
         rep.warnings.append(f"{item.id}: 没有 GitHub 远端或 gh, 大文件没上传, 保留旧的指针")
@@ -187,6 +188,7 @@ def capture_blob(item: Item, ctx: Ctx, rep: Report) -> None:
         return
     now = datetime.now(UTC).replace(microsecond=0).isoformat()
     ptr = {"sha256": sha, "bytes": total, "asset": asset, "files": len(kept), "captured_at": now}
+    ptr["repo"] = repo
     blob.write_pointer(ctx.data, item.id, ptr)
 
 
@@ -224,16 +226,29 @@ def capture_packages(ctx: Ctx) -> Report:
     return rep
 
 
-def run(data: Path, only: set[str] | None = None, dry: bool = False) -> tuple[int, dict]:
-    """Exit code and a JSON-able result"""
+def run(remote: config.Remote, only: set[str] | None = None, dry: bool = False) -> tuple[int, dict]:
+    """Exit code and a JSON-able result; works in a temp clone that is pushed and deleted"""
     st = state.load()
     if st.get("paused"):
         reason = st.get("paused_reason") or "原因未知"
         return 3, {"error": f"自动抓取已暂停: {reason}; 确认系统正常后运行 hako ack", "code": 3}
-    if not gitstore.is_repo(data):
-        return 1, {"error": f"{data} 不是数据仓库, 先运行 hako init", "code": 1}
+    if not remote.url:
+        return 1, {"error": "还没有配置数据仓库, 先运行 hako init <仓库地址>", "code": 1}
+    with gitstore.session(remote.url, remote.branch, write=not dry) as s:
+        result, meta = _capture(s.path, Ctx(Path.home(), s.path, dry, gh.slug(remote.url)), only)
+    result["warnings"] += s.warnings
+    if dry:
+        return 0, result
+    st["last_capture_at"] = meta["captured_at"]
+    sha = result["commit"] = s.final(result["commit"])
+    if sha:
+        st["health"][sha] = {"captured_at": meta["captured_at"], "healthy_boots": []}
+    state.save(st)
+    return 0, result
+
+
+def _capture(data: Path, ctx: Ctx, only: set[str] | None) -> tuple[dict, dict]:
     host = socket.gethostname()
-    ctx = Ctx(Path.home(), data, dry)
     reports = []
     for item in manifest.load(manifest.manifest_path(data)):
         if (only and item.module not in only) or not item.on_host(host):
@@ -244,33 +259,15 @@ def run(data: Path, only: set[str] | None = None, dry: bool = False) -> tuple[in
     if not only or "packages" in only:
         reports.append(capture_packages(ctx))
     warnings = [w for r in reports for w in r.warnings]
-    result = {"dry_run": dry, "commit": None, "warnings": warnings}
+    result = {"dry_run": ctx.dry, "commit": None, "warnings": warnings}
     result["items"] = [asdict(r) for r in reports]
-    if dry:
-        return 0, result
-    now = datetime.now(UTC).replace(microsecond=0)
-    st["last_capture_at"] = now.isoformat()
-    if gitstore.head(data) and not gitstore.dirty(data, ignore=("meta.json",)):
-        state.save(st)
-        return 0, result
-    meta = {
-        "host": host,
-        "kernel": platform.release(),
-        "captured_at": now.isoformat(),
-        "boot_id": health.read_boot_id(),
-    }
+    meta = {"captured_at": datetime.now(UTC).replace(microsecond=0).isoformat()}
+    if ctx.dry or (gitstore.head(data) and not gitstore.dirty(data, ignore=("meta.json",))):
+        return result, meta
+    meta = {"host": host, "kernel": platform.release(), **meta, "boot_id": health.read_boot_id()}
     (data / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
-    sha = gitstore.commit_all(data, f"capture {host} {meta['captured_at']}")
-    result["commit"] = sha
-    if sha:
-        st["health"][sha] = {"captured_at": meta["captured_at"], "healthy_boots": []}
-    state.save(st)
-    if sha:
-        if gitstore.has_remote(data):
-            err = gitstore.push(data)
-            if err:
-                result["warnings"].append(f"推送失败, 已保留本地提交: {err}")
-    return 0, result
+    result["commit"] = gitstore.commit_all(data, f"capture {host} {meta['captured_at']}")
+    return result, meta
 
 
 def format_text(result: dict) -> str:

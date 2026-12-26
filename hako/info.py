@@ -1,13 +1,11 @@
-"""hako status and hako history: read-only views for people and for the GUI (docs/cli-json.md)"""
+"""hako status and hako history: read-only views for people and for the GUI (docs/cli-json.md)
 
-import json
-import re
+Both read the metadata cache; --refresh opens a read session first to update it
+"""
+
 from datetime import datetime
-from pathlib import Path
 
-from . import gitstore, health, sh, state
-
-_CHANGED = re.compile(r"^(?:files|commands)/([^/]+)/|^(?:links|blobs)/([^/]+)\.json$|^(packages)/")
+from . import cache, config, gitstore, health, sh, state
 
 
 def _local(iso: str) -> str:
@@ -20,19 +18,14 @@ def timer_enabled(name: str = "hako-auto.timer") -> bool:
     return sh.run(["systemctl", "--user", "is-enabled", "--quiet", name]).returncode == 0
 
 
-def _good(data: Path) -> dict | None:
-    good = gitstore.tags(data, "good/")
-    if not good:
-        return None
-    info = gitstore.commit_info(data, good[0]) or {}
-    fmt = "--format=%(creatordate:iso-strict)"
-    date = gitstore.git(data, "for-each-ref", fmt, f"refs/tags/{good[0]}") or info.get("date")
-    return {"tag": good[0], "sha": info.get("sha"), "date": date}
+def refresh(remote: config.Remote) -> None:
+    with gitstore.session(remote.url, remote.branch):
+        pass
 
 
-def status(data: Path) -> dict:
+def status(remote: config.Remote) -> dict:
     st = state.load()
-    repo = gitstore.is_repo(data)
+    c = cache.load(remote.url, remote.branch) or {}
     tracked = []
     for sha, h in st.get("health", {}).items():
         cap = datetime.fromisoformat(h["captured_at"])
@@ -46,11 +39,13 @@ def status(data: Path) -> dict:
             }
         )
     return {
-        "data_dir": str(data),
-        "is_repo": repo,
-        "remote": gitstore.remote_url(data) if repo else None,
-        "head": gitstore.commit_info(data, "HEAD") if repo and gitstore.head(data) else None,
-        "newest_good": _good(data) if repo else None,
+        "data_dir": None,
+        "is_repo": bool(remote.url),
+        "remote": remote.url,
+        "branch": remote.branch,
+        "cache_at": c.get("refreshed_at"),
+        "head": c.get("head"),
+        "newest_good": c.get("newest_good"),
         "paused": bool(st.get("paused")),
         "paused_reason": st.get("paused_reason", ""),
         "tracked": tracked,
@@ -63,8 +58,9 @@ def format_status(s: dict) -> str:
     head, good, last = s["head"], s["newest_good"], s["last_auto"]
     last_text = f"{last['at']} {last['result']}, {last['detail']}" if last else "无"
     lines = [
-        f"数据仓库: {s['data_dir']}" + ("" if s["is_repo"] else " (还没有, 先运行 hako init)"),
-        f"远端: {s['remote'] or '无'}",
+        f"数据仓库: {s['remote'] or '还没有, 先运行 hako init <仓库地址>'}",
+        f"分支: {s['branch']}",
+        f"本地缓存: {s['cache_at'] or '无, 用 --refresh 拉取'}",
         f"HEAD: {head['sha'][:8] + ' ' + head['subject'] if head else '无'}",
         f"最新 good: {good['tag'] if good else '无'}",
         f"自动抓取: {'已暂停, ' + s['paused_reason'] if s['paused'] else '正常'}",
@@ -79,52 +75,20 @@ def format_status(s: dict) -> str:
     return "\n".join(lines)
 
 
-def changed_ids(paths: list[str]) -> list[str]:
-    out = []
-    for p in paths:
-        m = _CHANGED.match(p)
-        if m:
-            out.append(next(g for g in m.groups() if g))
-    return list(dict.fromkeys(out))
-
-
-def _host(data: Path, sha: str, subject: str) -> str:
-    raw = gitstore.show(data, sha, "meta.json")
-    try:
-        host = json.loads(raw).get("host") if raw else None
-    except ValueError:
-        host = None
-    if host:
-        return host
-    parts = subject.split()
-    return parts[1] if len(parts) > 2 and parts[0] == "capture" else ""
-
-
-def history(data: Path, n: int = 30) -> list[dict]:
+def history(remote: config.Remote, n: int = 30) -> list[dict]:
     tracked = state.load().get("health", {})
-    by_commit = gitstore.tags_by_commit(data)
     rows = []
-    for c in gitstore.log_changes(data, n):
-        tags = by_commit.get(c["sha"], [])
-        if any(t.startswith("suspect/") for t in tags):
+    for c in (cache.load(remote.url, remote.branch) or {}).get("commits", [])[:n]:
+        tags = c.get("tags", [])
+        if any(t.startswith(cache.SUSPECT) for t in tags):
             kind = "suspect"
-        elif any(t.startswith("good/") for t in tags):
+        elif any(t.startswith(cache.GOOD) for t in tags):
             kind = "good"
         elif c["sha"] in tracked:
             kind = "candidate"
         else:
             kind = "plain"
-        rows.append(
-            {
-                "sha": c["sha"],
-                "date": c["date"],
-                "subject": c["subject"],
-                "host": _host(data, c["sha"], c["subject"]),
-                "state": kind,
-                "tags": tags,
-                "changed": changed_ids(c["paths"]),
-            }
-        )
+        rows.append({**c, "state": kind, "tags": tags})
     return rows
 
 
