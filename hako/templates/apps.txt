@@ -1,6 +1,7 @@
-# AppImages restored into ~/Apps: name owner/repo (latest release, first *x86_64.AppImage asset)
-HX-Pxy BileCig518/hx-pxy
-HX-Top BileCig518/HX-Top
-# HXLoLi Studio <owner/repo>
-# mimonitor-toolbox <owner/repo>
-# WocUwu <owner/repo>
+# AppImages restored into ~/Apps: `name repo` (latest release, first *x86_64.AppImage asset)
+# A bare repo belongs to the account gh is signed in as (gh api user); owner/repo also works
+HX-Pxy hx-pxy
+HX-Top HX-Top
+# HXLoLi Studio <repo>
+# mimonitor-toolbox <repo>
+# WocUwu <repo>

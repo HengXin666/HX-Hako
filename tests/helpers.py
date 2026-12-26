@@ -29,7 +29,7 @@ class FakeSh:
     def which(self, name: str) -> str | None:
         return f"/usr/bin/{name}" if name in self.tools else None
 
-    def run(self, args, capture=True):
+    def run(self, args, capture=True, cwd=None, timeout=None):
         self.calls.append(list(args))
         out = self.outputs.get(" ".join(args[:2]), "")
         return subprocess.CompletedProcess(args, 0, stdout=out, stderr="")

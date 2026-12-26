@@ -1,3 +1,2 @@
-# Host-only packages; rename to wanted.<hostname>.txt on the machine that needs them
-# ROG laptop
-asusctl rog-control-center supergfxctl
+# Host-only extra packages; rename to wanted.<hostname>.txt on the machine that needs them
+# Must-haves for a host (like the ROG tools) go in required.<hostname>.txt instead

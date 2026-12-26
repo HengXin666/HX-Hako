@@ -1,21 +1,124 @@
 # Hako manifest: what to back up. src is relative to $HOME; anything outside $HOME is rejected
 # Global excludes (caches, sessions, credentials, *.bak*, kwinoutputconfig.json) always apply
 
-# VS Code
+# VS Code (required). src_any: the first of Code, Code - OSS, VSCodium that exists wins;
+# {code} is whichever of code, code-oss, codium is installed
 [[item]]
 id = "vscode-user"
 module = "vscode"
 kind = "dir"
-src = ".config/Code/User"
+src_any = [".config/Code/User", ".config/Code - OSS/User", ".config/VSCodium/User"]
 include = ["settings.json", "keybindings.json", "mcp.json", "chatLanguageModels.json", "snippets/**"]
+required = true
+
+# Self-made extensions: drop .vsix files here; restored and installed before the store list
+[[item]]
+id = "vsix"
+module = "vscode"
+kind = "blob"
+src = ".local/share/hako/vsix"
+include = ["*.vsix"]
+restore = 'rc=0; for f in {dir}/*.vsix; do [ -e "$f" ] || continue; {code} --install-extension "$f" || rc=1; done; exit $rc'
+required = true
 
 [[item]]
 id = "vscode-extensions"
 module = "vscode"
 kind = "command"
-capture = "code --list-extensions --show-versions"
+capture = "{code} --list-extensions --show-versions"
 output = "extensions.txt"
-restore = "sed 's/@.*//' {file} | xargs -r -n1 code --install-extension"
+restore = "sed 's/@.*//' {file} | xargs -r -n1 {code} --install-extension"
+required = true
+
+# Input method (required): the WeChat IME solution. hako restore also clones the gh user's
+# wxv-ime repo to ~/wxv-ime and runs its install.sh, then rewrites np-imed-live.sh
+[[item]]
+id = "wxv-ime-config"
+module = "ime"
+kind = "dir"
+src = ".config/wxv-ime"
+exclude = ["token", "act-keys.env", "*.bak"]
+required = true
+
+[[item]]
+id = "fcitx5"
+module = "ime"
+kind = "dir"
+src = ".config/fcitx5"
+required = true
+
+[[item]]
+id = "fcitx5-data"
+module = "ime"
+kind = "dir"
+src = ".local/share/fcitx5"
+required = true
+
+[[item]]
+id = "im-env"
+module = "ime"
+kind = "file"
+src = ".config/environment.d/im.conf"
+required = true
+
+[[item]]
+id = "np-imed"
+module = "ime"
+kind = "dir"
+src = ".local/share/np-imed"
+include = ["user_dict.tsv", "np-imed-live.sh"]
+required = true
+
+# The np-imed kernel, its 220 MB BuildIn data and the np-imed.sh runner, gathered from the
+# dev checkout and restored side by side into ~/.local/share/np-imed
+[[item]]
+id = "np-imed-kernel"
+module = "ime"
+kind = "blob"
+dest = ".local/share/np-imed"
+required = true
+
+[item.members]
+"np-imed" = ".local/share/np-imed/np-imed"
+"BuildIn" = "Loli/code/HXLoLis/apps/HX-WXim/wxime-re/work/windows/2.1.3.18/BuildIn"
+"np-imed.sh" = "Loli/code/HXLoLis/apps/HX-WXim/work/native-pinyin/engine/tools/np-imed.sh"
+
+# ROG laptop (required on that host; packages go in packages/required.<host>.txt)
+[[item]]
+id = "rog"
+module = "rog"
+kind = "dir"
+src = ".config/rog"
+required = true
+
+# Firefox (required): profile list and the default-release profile's settings only.
+# Never logins, keys, cookies, history or caches; restore keeps the profile dir name
+[[item]]
+id = "firefox"
+module = "firefox"
+kind = "dir"
+src_any = [".config/mozilla/firefox", ".mozilla/firefox"]
+include = [
+  "profiles.ini", "installs.ini",
+  "*.default-release/user.js", "*.default-release/prefs.js",
+  "*.default-release/containers.json", "*.default-release/handlers.json",
+  "*.default-release/search.json.mozlz4", "*.default-release/xulstore.json",
+  "*.default-release/chrome/**",
+]
+exclude = [
+  "logins*.json", "key4.db", "cert9.db", "cookies.sqlite*", "places.sqlite*",
+  "**/storage/**", "**/cache2/**", "**/startupCache/**", "**/extensions/**",
+  "**/sessionstore-backups/**", "**/crashes/**", "**/minidumps/**", "**/datareporting/**",
+]
+required = true
+
+[[item]]
+id = "firefox-extensions"
+module = "firefox"
+kind = "blob"
+src_any = [".config/mozilla/firefox", ".mozilla/firefox"]
+include = ["*.default-release/extensions/**"]
+required = true
 
 # Agent global prompts and config
 [[item]]
@@ -83,18 +186,6 @@ id = "fonts"
 module = "desktop"
 kind = "dir"
 src = ".local/share/fonts"
-
-[[item]]
-id = "fcitx5"
-module = "desktop"
-kind = "dir"
-src = ".config/fcitx5"
-
-[[item]]
-id = "im-env"
-module = "desktop"
-kind = "file"
-src = ".config/environment.d/im.conf"
 
 [[item]]
 id = "autostart"

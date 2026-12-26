@@ -55,6 +55,48 @@ def has_remote(repo: Path) -> bool:
     return bool(_run(repo, ["remote"]).stdout.strip())
 
 
+def remote_url(repo: Path) -> str | None:
+    p = _run(repo, ["remote", "get-url", "origin"])
+    if p.returncode:
+        return None
+    return p.stdout.strip() or None
+
+
+def commit_info(repo: Path, rev: str) -> dict | None:
+    """sha, ISO committer date with offset, subject"""
+    p = _run(repo, ["log", "-1", "--format=%H%x1f%cI%x1f%s", rev, "--"])
+    if p.returncode or not p.stdout.strip():
+        return None
+    sha, date, subject = p.stdout.strip().split("\x1f", 2)
+    return {"sha": sha, "date": date, "subject": subject}
+
+
+def log_changes(repo: Path, n: int) -> list[dict]:
+    """Newest first: sha, date, subject and the paths each commit touched"""
+    if not head(repo):
+        return []
+    out = git(repo, "log", f"-{n}", "--format=%x1e%H%x1f%cI%x1f%s", "--name-only")
+    commits = []
+    for chunk in out.split("\x1e"):
+        lines = [ln for ln in chunk.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        sha, date, subject = lines[0].split("\x1f", 2)
+        commits.append({"sha": sha, "date": date, "subject": subject, "paths": lines[1:]})
+    return commits
+
+
+def tags_by_commit(repo: Path) -> dict[str, list[str]]:
+    """Commit sha -> tag names, annotated or not"""
+    fmt = "--format=%(refname:short)%09%(objectname)%09%(*objectname)"
+    out = git(repo, "for-each-ref", "--sort=refname", fmt, "refs/tags")
+    found: dict[str, list[str]] = {}
+    for line in out.splitlines():
+        name, obj, peeled = (line.split("\t") + ["", ""])[:3]
+        found.setdefault(peeled or obj, []).append(name)
+    return found
+
+
 def dirty(repo: Path, ignore: tuple[str, ...] = ()) -> bool:
     spec = [".", *(f":(exclude){p}" for p in ignore)]
     return bool(git(repo, "status", "--porcelain", "--", *spec))

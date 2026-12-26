@@ -7,14 +7,14 @@ from pathlib import Path
 
 from . import gitstore, manifest, sh
 
-UNITS = {
-    "hako-health": ("检查本次启动是否健康", "health", "[Timer]\nOnBootSec=15min\n"),
-    "hako-capture": (
-        "抓取开发与桌面环境",
-        "capture",
-        "[Timer]\nOnCalendar=daily\nPersistent=true\n",
-    ),
-}
+# 45 min after boot is past the 15 min health window, so a session that crashes early never
+# gets captured; 21:00 catches the day's changes on a machine that stays on; Persistent=true
+# runs a missed 21:00 at the next boot, and hako auto itself skips the first 15 minutes
+AUTO_TIMER = (
+    "[Timer]\nOnBootSec=45min\nOnCalendar=*-*-* 21:00\nPersistent=true\nRandomizedDelaySec=10min\n"
+)
+UNITS = {"hako-auto": ("每日健康检查, 自检, 自动备份", "auto", AUTO_TIMER)}
+OLD_UNITS = ("hako-health", "hako-capture")
 
 
 def _seed(src: Path, dest: Path, made: list[str]) -> None:
@@ -43,12 +43,21 @@ def init(data: Path, url: str | None) -> list[str]:
     made: list[str] = []
     t = manifest.TEMPLATES
     _seed(manifest.DEFAULT_MANIFEST, data / "hako.toml", made)
+    _seed(t / "required.txt", data / "packages/required.txt", made)
     _seed(t / "wanted.txt", data / "packages/wanted.txt", made)
+    _seed(t / "required.host.example.txt", data / "packages/required.HOST.txt.example", made)
     _seed(t / "wanted.host.example.txt", data / "packages/wanted.HOST.txt.example", made)
     _seed(t / "apps.txt", data / "apps.txt", made)
     manifest.load(data / "hako.toml")
     lines += [f"写入 {m}" for m in made]
-    lines.append(f"主机名 {socket.gethostname()}; 主机专属软件写进 packages/wanted.<主机名>.txt")
+    # An empty remote refuses releases, so the first commit goes out before any blob upload
+    if gitstore.head(data) is None and gitstore.commit_all(data, "init hako data"):
+        if gitstore.has_remote(data) and (err := gitstore.push(data)):
+            lines.append(f"警告: 推送失败: {err}")
+    lines.append(
+        f"主机名 {socket.gethostname()}; 主机专属软件写进 packages/required.<主机名>.txt"
+        " (必装) 或 packages/wanted.<主机名>.txt"
+    )
     return lines
 
 
@@ -62,10 +71,23 @@ def unit_text(desc: str, sub: str, data: Path) -> str:
     )
 
 
-def install_timer(data: Path) -> list[str]:
+def _remove_old(unit_dir: Path, lines: list[str]) -> None:
+    old = [n for n in OLD_UNITS if (unit_dir / f"{n}.timer").exists()]
+    if old and sh.which("systemctl"):
+        sh.run(["systemctl", "--user", "disable", "--now", *(f"{n}.timer" for n in old)])
+    for n in OLD_UNITS:
+        for ext in ("service", "timer"):
+            path = unit_dir / f"{n}.{ext}"
+            if path.exists():
+                path.unlink()
+                lines.append(f"删除旧单元 {path}")
+
+
+def install_timer(data: Path) -> tuple[bool, list[str]]:
     unit_dir = Path.home() / ".config/systemd/user"
     unit_dir.mkdir(parents=True, exist_ok=True)
-    lines = []
+    lines: list[str] = []
+    _remove_old(unit_dir, lines)
     for name, (desc, sub, timer) in UNITS.items():
         (unit_dir / f"{name}.service").write_text(unit_text(desc, sub, data), encoding="utf-8")
         timer_body = f"[Unit]\nDescription=hako: {desc} 定时器\n\n{timer}\n[Install]\n"
@@ -74,11 +96,11 @@ def install_timer(data: Path) -> list[str]:
         )
         lines.append(f"写入 {unit_dir / name}.service 和 .timer")
     if not sh.which("systemctl"):
-        return lines + ["警告: 找不到 systemctl, 定时器没启用"]
+        return False, lines + ["警告: 找不到 systemctl, 定时器没启用"]
     cmds = [["systemctl", "--user", "daemon-reload"]]
     cmds.append(["systemctl", "--user", "enable", "--now", *(f"{n}.timer" for n in UNITS)])
     for cmd in cmds:
         p = sh.run(cmd)
         if p.returncode:
-            return lines + [f"警告: {' '.join(cmd)} 失败: {(p.stderr or '').strip()}"]
-    return lines + ["已启用 hako-health.timer 和 hako-capture.timer"]
+            return False, lines + [f"警告: {' '.join(cmd)} 失败: {(p.stderr or '').strip()}"]
+    return True, lines + ["已启用 hako-auto.timer (开机 45 分钟后, 以及每天 21:00)"]

@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path, PurePosixPath
 
-MODULES = ("vscode", "agents", "desktop", "shell", "packages", "apps")
-KINDS = ("file", "dir", "command", "links")
+MODULES = ("vscode", "ime", "rog", "firefox", "agents", "desktop", "shell", "packages", "apps")
+KINDS = ("file", "dir", "command", "links", "blob")
 TEMPLATES = Path(__file__).parent / "templates"
 DEFAULT_MANIFEST = TEMPLATES / "hako.toml"
 
@@ -28,6 +28,13 @@ GLOBAL_EXCLUDE = (
     "**/__pycache__/**",
     "**/.git/**",
     "**/kwinoutputconfig.json",
+    # Browser credentials and cookies, whatever an item's include says
+    "**/logins.json",
+    "**/logins-backup.json",
+    "**/key3.db",
+    "**/key4.db",
+    "**/cookies.sqlite*",
+    "**/signedInUser.json",
 )
 
 _ID = re.compile(r"[A-Za-z0-9._-]+")
@@ -43,6 +50,10 @@ _KEYS = {
     "capture",
     "output",
     "restore",
+    "src_any",
+    "required",
+    "dest",
+    "members",
 }
 
 
@@ -63,6 +74,10 @@ class Item:
     capture: str = ""
     output: str = ""
     restore: str = ""
+    src_any: tuple[str, ...] = ()
+    required: bool = False
+    dest: str = ""
+    members: tuple[tuple[str, str], ...] = ()
 
     def on_host(self, host: str) -> bool:
         return not self.hosts or host in self.hosts
@@ -96,18 +111,26 @@ def parse_item(raw: dict, where: str) -> Item:
         raise ManifestError(f"{where}: module 必须是 {', '.join(MODULES)} 之一")
     if kind not in KINDS:
         raise ManifestError(f"{where}: kind 必须是 {', '.join(KINDS)} 之一")
-    secret_scan = raw.get("secret_scan", True)
-    if not isinstance(secret_scan, bool):
-        raise ManifestError(f"{where}: secret_scan 必须是 true 或 false")
-    src = ""
-    if kind != "command":
+    secret_scan, required = raw.get("secret_scan", True), raw.get("required", False)
+    if not isinstance(secret_scan, bool) or not isinstance(required, bool):
+        raise ManifestError(f"{where}: secret_scan 和 required 必须是 true 或 false")
+    src_any = tuple(check_src(s, where) for s in _strs(raw, "src_any", where, ()))
+    members = _members(raw, kind, where)
+    src, dest = "", ""
+    if src_any:
+        src = src_any[0]
+    elif kind != "command" and not members:
         src = check_src(str(raw.get("src", "")), where)
+    if "dest" in raw or members:
+        dest = check_src(str(raw.get("dest", "")), where)
     capture, output, restore = (str(raw.get(k, "")) for k in ("capture", "output", "restore"))
     if kind == "command":
         if not (capture and output and restore):
             raise ManifestError(f"{where}: command 条目需要 capture, output, restore")
         if not _ID.fullmatch(output):
             raise ManifestError(f"{where}: output 只能是文件名")
+    elif kind != "blob" and restore:
+        raise ManifestError(f"{where}: restore 只用于 command 和 blob")
     return Item(
         id=iid,
         module=module,
@@ -120,7 +143,38 @@ def parse_item(raw: dict, where: str) -> Item:
         capture=capture,
         output=output,
         restore=restore,
+        src_any=src_any,
+        required=required,
+        dest=dest,
+        members=members,
     )
+
+
+def _members(raw: dict, kind: str, where: str) -> tuple[tuple[str, str], ...]:
+    """Blob only: archive name -> $HOME relative source, for blobs gathered from several places"""
+    val = raw.get("members", {})
+    if not val:
+        return ()
+    if kind != "blob" or not isinstance(val, dict):
+        raise ManifestError(f"{where}: members 只用于 blob, 写成 名字 = 路径 的表")
+    out = []
+    for name, src in sorted(val.items()):
+        if not _ID.fullmatch(name) or not isinstance(src, str):
+            raise ManifestError(f"{where}: members 的名字只能用字母数字和 ._-")
+        out.append((name, check_src(src, where)))
+    return tuple(out)
+
+
+def resolve_src(item: Item, home: Path, for_restore: bool = False) -> str:
+    """First src_any candidate that exists; on restore also the first whose parent exists"""
+    for cand in item.src_any:
+        if (home / cand).exists():
+            return cand
+    if for_restore:
+        for cand in item.src_any:
+            if (home / cand).parent.exists():
+                return cand
+    return item.src
 
 
 def parse(text: str, name: str = "hako.toml") -> list[Item]:

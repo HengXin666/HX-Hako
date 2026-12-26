@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import sh
+from . import gh, sh
 
 GITHUB_LATEST = "https://api.github.com/repos/{}/releases/latest"
 APPIMAGE_SUFFIX = "x86_64.AppImage"
@@ -23,29 +23,37 @@ def read_list(path: Path) -> list[str]:
 
 
 def read_apps(path: Path) -> list[tuple[str, str]]:
-    """Lines of `name owner/repo`; the name may contain spaces"""
+    """Lines of `name repo` or `name owner/repo`; a bare repo is the gh user's own"""
     if not path.is_file():
         return []
     apps = []
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         parts = line.rsplit(None, 1)
-        if len(parts) == 2 and parts[1].count("/") == 1:
+        if len(parts) == 2 and parts[1].count("/") <= 1:
             apps.append((parts[0], parts[1]))
     return apps
 
 
-def wanted(tree: Path, host: str) -> list[str]:
-    names = read_list(tree / "packages/wanted.txt") + read_list(
-        tree / f"packages/wanted.{host}.txt"
+def _lists(tree: Path, host: str, stem: str) -> list[str]:
+    names = read_list(tree / f"packages/{stem}.txt") + read_list(
+        tree / f"packages/{stem}.{host}.txt"
     )
     return list(dict.fromkeys(names))
 
 
-def restore_packages(tree: Path, host: str) -> tuple[str, str]:
-    names = wanted(tree, host)
+def required(tree: Path, host: str) -> list[str]:
+    """required.txt and required.<host>.txt: installed before everything else"""
+    return _lists(tree, host, "required")
+
+
+def wanted(tree: Path, host: str) -> list[str]:
+    return _lists(tree, host, "wanted")
+
+
+def install_packages(names: list[str], label: str) -> tuple[str, str]:
     if not names:
-        return "skip", "wanted.txt 为空"
+        return "skip", f"{label} 为空"
     helper = next((t for t in ("paru", "yay") if sh.which(t)), None)
     if helper:
         p = sh.run([helper, "-S", "--needed", "--noconfirm", *names], capture=False)
@@ -91,6 +99,10 @@ def download(url: str, dest: Path) -> None:
 
 
 def restore_app(name: str, repo: str, home: Path) -> tuple[str, str]:
+    full = gh.full_repo(repo)
+    if not full:
+        return "warn", f"{repo} 没写 owner, 又读不到 gh 登录的用户 (gh auth login); 重跑会再试"
+    repo = full
     try:
         rel = fetch_json(GITHUB_LATEST.format(repo))
     except (urllib.error.URLError, OSError, ValueError) as e:

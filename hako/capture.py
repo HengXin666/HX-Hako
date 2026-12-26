@@ -4,12 +4,32 @@ import json
 import platform
 import shlex
 import socket
+import tempfile
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import gitstore, health, manifest, secrets, sh, state
+from . import blob, gh, gitstore, health, manifest, secrets, sh, state
 from .manifest import Item
+
+CODE_CLIS = ("code", "code-oss", "codium")
+
+
+def code_cli() -> str | None:
+    """The VS Code CLI of whichever variant is installed"""
+    return next((c for c in CODE_CLIS if sh.which(c)), None)
+
+
+def expand(cmd: str, **values: str) -> str | None:
+    """Fill {code} and the given placeholders; None when {code} is needed but missing"""
+    if "{code}" in cmd:
+        cli = code_cli()
+        if not cli:
+            return None
+        cmd = cmd.replace("{code}", cli)
+    for key, val in values.items():
+        cmd = cmd.replace("{" + key + "}", shlex.quote(val))
+    return cmd
 
 
 @dataclass
@@ -20,6 +40,9 @@ class Report:
     bytes: int = 0
     secrets: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    changed: bool = False
+    required: bool = False
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -29,8 +52,17 @@ class Ctx:
     dry: bool
 
 
-def mirror(dest: Path, want: dict[str, bytes]) -> None:
-    """Make dest hold exactly want, deleting stale files"""
+def _current(dest: Path) -> dict[str, bytes]:
+    if not dest.is_dir():
+        return {}
+    return {p.relative_to(dest).as_posix(): p.read_bytes() for p in dest.rglob("*") if p.is_file()}
+
+
+def mirror(dest: Path, want: dict[str, bytes], dry: bool = False) -> bool:
+    """Make dest hold exactly want, deleting stale files; True when anything differs"""
+    changed = _current(dest) != want
+    if dry or not changed:
+        return changed
     if dest.is_dir():
         for p in sorted(dest.rglob("*"), reverse=True):
             rel = p.relative_to(dest).as_posix()
@@ -44,6 +76,7 @@ def mirror(dest: Path, want: dict[str, bytes]) -> None:
             continue
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(data)
+    return True
 
 
 def _collect(item: Item, rep: Report, pairs: list[tuple[str, Path]]) -> dict[str, bytes]:
@@ -65,55 +98,96 @@ def _collect(item: Item, rep: Report, pairs: list[tuple[str, Path]]) -> dict[str
 
 
 def capture_dir(item: Item, ctx: Ctx, rep: Report) -> None:
-    root = ctx.home / item.src
+    src = manifest.resolve_src(item, ctx.home)
+    root = ctx.home / src
     if not root.is_dir():
-        rep.skipped.append(f"~/{item.src} 不存在")
+        rep.skipped.append(f"~/{src} 不存在")
         return
     rels = manifest.walk(root, item.include, item.exclude)
     want = _collect(item, rep, [(r, root / r) for r in rels])
-    if not ctx.dry:
-        mirror(ctx.data / "files" / item.id, want)
+    rep.changed = mirror(ctx.data / "files" / item.id, want, ctx.dry)
 
 
 def capture_file(item: Item, ctx: Ctx, rep: Report) -> None:
-    path = ctx.home / item.src
+    src = manifest.resolve_src(item, ctx.home)
+    path = ctx.home / src
     if not path.is_file():
-        rep.skipped.append(f"~/{item.src} 不存在")
+        rep.skipped.append(f"~/{src} 不存在")
         return
-    if manifest.is_excluded(item.src, manifest.GLOBAL_EXCLUDE + item.exclude):
-        rep.skipped.append(f"~/{item.src} 在排除表里")
+    if manifest.is_excluded(src, manifest.GLOBAL_EXCLUDE + item.exclude):
+        rep.skipped.append(f"~/{src} 在排除表里")
         return
     want = _collect(item, rep, [(path.name, path)])
-    if not ctx.dry:
-        mirror(ctx.data / "files" / item.id, want)
+    rep.changed = mirror(ctx.data / "files" / item.id, want, ctx.dry)
+
+
+def _write_if_changed(out: Path, body: bytes, dry: bool) -> bool:
+    if out.is_file() and out.read_bytes() == body:
+        return False
+    if not dry:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(body)
+    return True
 
 
 def capture_links(item: Item, ctx: Ctx, rep: Report) -> None:
-    root = ctx.home / item.src
+    src = manifest.resolve_src(item, ctx.home)
+    root = ctx.home / src
     if not root.is_dir():
-        rep.skipped.append(f"~/{item.src} 不存在")
+        rep.skipped.append(f"~/{src} 不存在")
         return
     links = {p.name: str(p.readlink()) for p in sorted(root.iterdir()) if p.is_symlink()}
     body = (json.dumps(links, indent=2, ensure_ascii=False, sort_keys=True) + "\n").encode()
     rep.files, rep.bytes = len(links), len(body)
-    if not ctx.dry:
-        out = ctx.data / "links" / f"{item.id}.json"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(body)
+    rep.changed = _write_if_changed(ctx.data / "links" / f"{item.id}.json", body, ctx.dry)
 
 
 def capture_command(item: Item, ctx: Ctx, rep: Report) -> None:
-    tool = shlex.split(item.capture)[0]
+    cmd = expand(item.capture)
+    if cmd is None:
+        rep.skipped.append(f"缺少 VS Code 命令 ({'/'.join(CODE_CLIS)})")
+        return
+    tool = shlex.split(cmd)[0]
     if not sh.which(tool):
         rep.skipped.append(f"缺少命令 {tool}")
         return
-    p = sh.shell(item.capture)
+    p = sh.shell(cmd)
     if p.returncode:
-        rep.skipped.append(f"{item.capture} 失败: {(p.stderr or '').strip()[:200]}")
+        rep.skipped.append(f"{cmd} 失败: {(p.stderr or '').strip()[:200]}")
         return
     want = _collect_bytes(item, rep, item.output, p.stdout.encode())
-    if not ctx.dry:
-        mirror(ctx.data / "commands" / item.id, want)
+    rep.changed = mirror(ctx.data / "commands" / item.id, want, ctx.dry)
+
+
+def capture_blob(item: Item, ctx: Ctx, rep: Report) -> None:
+    """Upload only when the content hash moved; the tarball itself never enters git"""
+    pairs, missing = blob.gather(item, ctx.home)
+    if missing:
+        rep.skipped.append(f"{' '.join(missing)} 不存在, 保留旧的指针")
+        return
+    sha, kept, total, rep.secrets = blob.digest(item, pairs)
+    rep.files, rep.bytes = len(kept), total
+    old = blob.read_pointer(ctx.data, item.id)
+    rep.changed = not old or old.get("sha256") != sha
+    if ctx.dry or not rep.changed:
+        return
+    repo = gh.slug(gitstore.remote_url(ctx.data))
+    if not repo or not sh.which("gh"):
+        rep.changed = False
+        rep.warnings.append(f"{item.id}: 没有 GitHub 远端或 gh, 大文件没上传, 保留旧的指针")
+        return
+    asset = blob.asset_name(item.id, sha)
+    with tempfile.TemporaryDirectory(prefix="hako-blob-") as tmp:
+        out = Path(tmp) / asset
+        blob.build_tar(kept, out)
+        err = gh.upload(repo, out)
+    if err:
+        rep.changed = False
+        rep.warnings.append(f"{item.id}: 上传失败, 保留旧的指针: {err}")
+        return
+    now = datetime.now(UTC).replace(microsecond=0).isoformat()
+    ptr = {"sha256": sha, "bytes": total, "asset": asset, "files": len(kept), "captured_at": now}
+    blob.write_pointer(ctx.data, item.id, ptr)
 
 
 def _collect_bytes(item: Item, rep: Report, name: str, data: bytes) -> dict[str, bytes]:
@@ -130,6 +204,7 @@ CAPTURERS = {
     "file": capture_file,
     "links": capture_links,
     "command": capture_command,
+    "blob": capture_blob,
 }
 
 
@@ -145,10 +220,7 @@ def capture_packages(ctx: Ctx) -> Report:
         body = (p.stdout or "").encode()
         rep.files += 1
         rep.bytes += len(body)
-        if not ctx.dry:
-            out = ctx.data / "packages" / name
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_bytes(body)
+        rep.changed |= _write_if_changed(ctx.data / "packages" / name, body, ctx.dry)
     return rep
 
 
@@ -157,26 +229,30 @@ def run(data: Path, only: set[str] | None = None, dry: bool = False) -> tuple[in
     st = state.load()
     if st.get("paused"):
         reason = st.get("paused_reason") or "原因未知"
-        return 3, {"error": f"自动抓取已暂停: {reason}; 确认系统正常后运行 hako ack"}
+        return 3, {"error": f"自动抓取已暂停: {reason}; 确认系统正常后运行 hako ack", "code": 3}
     if not gitstore.is_repo(data):
-        return 1, {"error": f"{data} 不是数据仓库, 先运行 hako init"}
+        return 1, {"error": f"{data} 不是数据仓库, 先运行 hako init", "code": 1}
     host = socket.gethostname()
     ctx = Ctx(Path.home(), data, dry)
     reports = []
     for item in manifest.load(manifest.manifest_path(data)):
         if (only and item.module not in only) or not item.on_host(host):
             continue
-        rep = Report(item.id, item.module)
+        rep = Report(item.id, item.module, required=item.required)
         CAPTURERS[item.kind](item, ctx, rep)
         reports.append(rep)
     if not only or "packages" in only:
         reports.append(capture_packages(ctx))
-    result = {"dry_run": dry, "commit": None, "warnings": [], "items": [asdict(r) for r in reports]}
+    warnings = [w for r in reports for w in r.warnings]
+    result = {"dry_run": dry, "commit": None, "warnings": warnings}
+    result["items"] = [asdict(r) for r in reports]
     if dry:
         return 0, result
-    if gitstore.head(data) and not gitstore.dirty(data, ignore=("meta.json",)):
-        return 0, result
     now = datetime.now(UTC).replace(microsecond=0)
+    st["last_capture_at"] = now.isoformat()
+    if gitstore.head(data) and not gitstore.dirty(data, ignore=("meta.json",)):
+        state.save(st)
+        return 0, result
     meta = {
         "host": host,
         "kernel": platform.release(),
@@ -188,7 +264,8 @@ def run(data: Path, only: set[str] | None = None, dry: bool = False) -> tuple[in
     result["commit"] = sha
     if sha:
         st["health"][sha] = {"captured_at": meta["captured_at"], "healthy_boots": []}
-        state.save(st)
+    state.save(st)
+    if sha:
         if gitstore.has_remote(data):
             err = gitstore.push(data)
             if err:
@@ -201,7 +278,8 @@ def format_text(result: dict) -> str:
         return result["error"]
     lines = []
     for it in result["items"]:
-        lines.append(f"{it['id']:<20} 文件 {it['files']:>4}  {it['bytes']:>9} 字节")
+        mark = " 有变化" if it.get("changed") else ""
+        lines.append(f"{it['id']:<20} 文件 {it['files']:>4}  {it['bytes']:>9} 字节{mark}")
         lines += [f"  密钥命中, 未写入: {s}" for s in it["secrets"]]
         lines += [f"  跳过: {s}" for s in it["skipped"]]
     lines += [f"警告: {w}" for w in result.get("warnings", [])]

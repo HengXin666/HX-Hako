@@ -126,7 +126,8 @@ class CaptureRestore(HakoCase):
 
         self.assertEqual(code, 1, out)
         self.assertEqual((self.home / SETTINGS).read_text(), "v1")
-        self.assertEqual(state.load_progress(sha), {"item:vscode-user"})
+        # vsix has no blob in this snapshot, so it is skipped and counts as done too
+        self.assertEqual(state.load_progress(sha), {"item:vscode-user", "item:vsix"})
 
         self.put(SETTINGS, "edited-after")
         self.fake.shell_rc = 0

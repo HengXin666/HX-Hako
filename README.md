@@ -4,24 +4,66 @@
 
 ## 用法
 
-需要 Python 3.11 以上, 无第三方依赖; 在仓库根目录用 `python3 -m hako`, 或 `pip install -e .` 后用 `hako`
+需要 Python 3.11 以上, 无第三方依赖; 在仓库根目录用 `python3 -m hako`, 或 `pip install -e .` 后用 `hako`. 除 `init` 外每个命令都支持 `--json` (格式见 docs/cli-json.md, 出错时也是 `{"error", "code"}`)
 
 ```
 hako init [GIT_URL]          克隆或新建数据仓库 (默认 ~/.local/share/hako/data, 可用 --data 或 HAKO_DATA 改)
-hako capture [--dry-run] [--json] [--only vscode,agents]
+hako capture [--dry-run] [--only vscode,ime]
                              抓取体验层并提交; 命中密钥的文件不写入并列出; 暂停时拒绝 (退出码 3)
 hako restore [--at REV | --latest] [--only MODULES] [--dry-run]
-                             默认恢复最新的 good/* 快照; 先软件再体验层; 被覆盖的文件移到 ~/.hako-displaced/<时间>/; 中断后重跑从断点继续
-hako health                  由定时器在开机 15 分钟后调用: 健康启动计数, 满 3 次且超过 24 小时打 good/*; 上次没正常关机就打 suspect/* 并暂停抓取
+                             默认恢复最新的 good/* 快照; 必装项最先, 再软件, AppImage, 其余体验层;
+                             被覆盖的文件移到 ~/.hako-displaced/<时间>/; 中断后重跑从断点继续
+hako auto [--force]          每日定时器调用: 健康检查, 自检, 能备份就抓取 (见下)
+hako doctor                  自检内核, 显卡驱动, 启动日志, 磁盘, pacman; 有 fail 时退出码 1
+hako history [-n 30]         快照历史: 每个提交的状态 (good / suspect / candidate / plain) 和改了哪些条目
+hako status                  数据仓库, HEAD, 最新 good, 是否暂停, 观察中的提交, 定时器, 上次自动运行
+hako health                  健康启动计数, 满 3 次且超过 24 小时打 good/*; 上次没正常关机就打 suspect/* 并暂停抓取
 hako ack                     确认系统正常, 恢复自动抓取
-hako status [--json]         数据仓库, HEAD, 最新 good, 是否暂停, 观察中的提交
-hako install-timer           安装并启用 hako-health.timer 和 hako-capture.timer (用户级 systemd)
+hako install-timer           安装并启用 hako-auto.timer (用户级 systemd), 删掉旧的 hako-health 和 hako-capture
 ```
 
-数据仓库里手工维护的文件, capture 不会覆盖:
+### 自动备份
+
+`hako install-timer` 之后不用再手动备份. `hako-auto.timer` 在两个时机触发 `hako auto`:
+
+- 开机 45 分钟后: 晚于 15 分钟的健康窗口, 开机就崩的会话来不及被抓进去; 不常开机的日子也能备份一次
+- 每天 21:00 (随机延后最多 10 分钟): 一天的改动基本都做完了, 一直开着的机器也有一次
+- `Persistent=true`: 错过的 21:00 在下次开机时补跑; 这时开机还不到 15 分钟, `hako auto` 会自己跳过, 等 45 分钟那次
+
+`hako auto` 依次做: 健康检查 (计本次启动), 自检, 然后在这些情况下跳过抓取并记下原因: 自动抓取已暂停; 自检有 fail ("自检不通过, 今天不备份"); 距上次成功抓取不足 20 小时; 开机不足 15 分钟. 所以一天最多提交一次, 没有变化就不提交. `--force` 忽略后两条. 结果写进状态文件, `hako status` 能看到上次自动运行
+
+### 自检
+
+`hako doctor` 只读不改, 每项给出 ok / warn / fail / skip 和修复建议, 缺工具的项是 skip:
+
+- 内核: 正在运行的内核和已装的内核包一致, `/usr/lib/modules/$(uname -r)` 还在 (不在说明升级后没重启)
+- 内核头文件与内核同版本 (有 dkms 驱动时不一致算 fail)
+- NVIDIA (装了才查): dkms 已为当前内核构建, 模块已加载且版本等于 nvidia-utils, `nvidia-smi` 能跑, mkinitcpio 的 HOOKS 里有 `kms` 时提示黑屏风险
+- 失败的 systemd 单元 (系统和用户), 本次启动 err 级以上日志超过 20 条, 上次启动没有正常关机
+- `/` 和 `/home` 剩余空间 (低于 10% warn, 低于 5% fail)
+- `pacman -Dk` 依赖检查, 残留的 pacman 数据库锁
+- `lspci -k` 里有显卡没有驱动在用
+
+### 必装模块
+
+清单里 `required = true` 的条目和 `packages/required.txt` 最先恢复, 输出里单独列出:
+
+- 输入法 (`ime`): wxv-ime 配置, fcitx5, np-imed 用户词库和启动脚本, np-imed 内核与 BuildIn (blob); 恢复时没有 `~/wxv-ime` 就用 gh 克隆当前 gh 账号的 wxv-ime 仓库并运行 `./install.sh`, 最后把 np-imed-live.sh 改成直接运行恢复出来的内核
+- ROG (`rog`): `~/.config/rog`; asusctl 等包写在 `packages/required.<主机名>.txt`
+- VS Code (`vscode`): Code, Code - OSS, VSCodium 哪个目录在就用哪个, 命令也自动选 code / code-oss / codium; 自制插件放进 `~/.local/share/hako/vsix/`, 恢复时先装这些 .vsix 再按清单装商店插件
+- Firefox (`firefox`): profiles.ini 和 `*.default-release` 里的设置, 扩展走 blob; 从不备份 logins.json, key4.db, cookies, 历史和缓存; 恢复保持原来的配置目录名
+
+### 大文件 (blob)
+
+`kind = "blob"` 的条目打成 tar.gz 上传到数据仓库 GitHub 远端的 `hako-blobs` Release, git 里只存指针 `blobs/<id>.json`. 内容哈希没变就不上传; 没有 gh 或远端时保留旧指针并给出警告. 恢复时用 `gh release download` 取回
+
+### 手工维护的文件
+
+数据仓库里这些文件 capture 不会覆盖:
 
 - `hako.toml` 备份清单, src 只能是 $HOME 下的相对路径
-- `packages/wanted.txt` 和 `packages/wanted.<主机名>.txt` 恢复时安装的软件
-- `apps.txt` 每行 `名字 owner/repo`, 恢复时下载最新 Release 里的 x86_64.AppImage 到 ~/Apps
+- `packages/required.txt` 和 `packages/required.<主机名>.txt` 必装的软件, 最先安装
+- `packages/wanted.txt` 和 `packages/wanted.<主机名>.txt` 其余要装的软件
+- `apps.txt` 每行 `名字 仓库`, 仓库不写 owner 时取 gh 登录的账号 (`gh api user`), 也可写 `owner/repo`; 恢复时下载最新 Release 里的 x86_64.AppImage 到 ~/Apps
 
 测试: `python3 -m unittest discover -s tests`

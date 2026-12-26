@@ -1,0 +1,10 @@
+# Must-have packages, installed before wanted.txt; hand maintained, capture never overwrites it
+# Host-only must-haves go in required.<hostname>.txt
+
+base-devel git github-cli paru python cmake ninja
+
+# input method (wxv-ime install.sh needs pyside6)
+fcitx5 fcitx5-qt fcitx5-gtk fcitx5-configtool pyside6
+
+# editor and browser
+visual-studio-code-bin firefox

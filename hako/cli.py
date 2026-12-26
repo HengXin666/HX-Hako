@@ -1,11 +1,15 @@
-"""Command line entry: argparse and output formatting only"""
+"""Command line entry: argparse and output formatting only
+
+Every command returns (exit code, JSON-able object, text); with --json the object is printed,
+and an error object always carries "error" and "code" (docs/cli-json.md)
+"""
 
 import argparse
 import json
 import sys
 from pathlib import Path
 
-from . import capture, gitstore, health, install, manifest, restore, state
+from . import auto, capture, doctor, gitstore, health, info, install, manifest, restore, state
 
 
 def _modules(raw: str | None) -> set[str] | None:
@@ -20,89 +24,72 @@ def _modules(raw: str | None) -> set[str] | None:
     return mods
 
 
-def _print(lines: list[str]) -> None:
-    print("\n".join(lines))
+Out = tuple[int, object, str]
 
 
-def cmd_init(a, data: Path) -> int:
-    _print(install.init(data, a.url))
-    return 0
+def _ok(detail: list[str], ok: bool = True) -> Out:
+    return 0, {"ok": ok, "detail": "\n".join(detail)}, "\n".join(detail)
 
 
-def cmd_capture(a, data: Path) -> int:
+def cmd_init(a, data: Path) -> Out:
+    return _ok(install.init(data, a.url))
+
+
+def cmd_capture(a, data: Path) -> Out:
     code, result = capture.run(data, _modules(a.only), a.dry_run)
-    if a.json:
-        print(json.dumps(result, indent=2, ensure_ascii=False))
-    else:
-        print(capture.format_text(result), file=sys.stderr if "error" in result else sys.stdout)
-    return code
+    return code, result, capture.format_text(result)
 
 
-def cmd_restore(a, data: Path) -> int:
-    code, lines = restore.run(data, a.at, a.latest, _modules(a.only), a.dry_run)
-    print("\n".join(lines), file=sys.stderr if code == 2 else sys.stdout)
-    return code
+def cmd_restore(a, data: Path) -> Out:
+    code, result = restore.run(data, a.at, a.latest, _modules(a.only), a.dry_run)
+    return code, result, restore.format_text(result)
 
 
-def cmd_health(a, data: Path) -> int:
-    _print(health.run(data))
-    return 0
+def cmd_health(a, data: Path) -> Out:
+    return _ok(health.run(data))
 
 
-def cmd_ack(a, data: Path) -> int:
+def cmd_ack(a, data: Path) -> Out:
     st = state.load()
     was = st.get("paused")
     st["paused"], st["paused_reason"] = False, ""
     state.save(st)
-    print("已恢复自动抓取" if was else "本来就没有暂停")
-    return 0
+    return _ok(["已恢复自动抓取" if was else "本来就没有暂停"])
 
 
-def status(data: Path) -> dict:
-    st = state.load()
-    repo = gitstore.is_repo(data)
-    good = gitstore.tags(data, "good/") if repo else []
-    return {
-        "data": str(data),
-        "is_repo": repo,
-        "head": gitstore.head(data) if repo else None,
-        "good": good[0] if good else None,
-        "paused": bool(st.get("paused")),
-        "paused_reason": st.get("paused_reason", ""),
-        "tracked": {
-            sha: {"captured_at": h["captured_at"], "healthy_boots": len(h.get("healthy_boots", []))}
-            for sha, h in st.get("health", {}).items()
-        },
-    }
+def cmd_status(a, data: Path) -> Out:
+    s = info.status(data)
+    return 0, s, info.format_status(s)
 
 
-def cmd_status(a, data: Path) -> int:
-    s = status(data)
-    if a.json:
-        print(json.dumps(s, indent=2, ensure_ascii=False))
-        return 0
-    lines = [
-        f"数据仓库: {s['data']}" + ("" if s["is_repo"] else " (还没有, 先运行 hako init)"),
-        f"HEAD: {(s['head'] or '无')[:8]}",
-        f"最新 good: {s['good'] or '无'}",
-        f"自动抓取: {'已暂停, ' + s['paused_reason'] if s['paused'] else '正常'}",
-    ]
-    for sha, t in s["tracked"].items():
-        lines.append(
-            f"  观察中 {sha[:8]} 抓取于 {t['captured_at']}, 健康启动 {t['healthy_boots']}/3"
-        )
-    _print(lines)
-    return 0
+def cmd_history(a, data: Path) -> Out:
+    if not gitstore.is_repo(data):
+        msg = f"{data} 不是数据仓库, 先运行 hako init"
+        return 1, {"error": msg, "code": 1}, msg
+    rows = info.history(data, a.n)
+    return 0, rows, info.format_history(rows)
 
 
-def cmd_install_timer(a, data: Path) -> int:
-    _print(install.install_timer(data))
-    return 0
+def cmd_doctor(a, data: Path) -> Out:
+    result = doctor.run()
+    return (1 if result["level"] == "fail" else 0), result, doctor.format_text(result)
+
+
+def cmd_auto(a, data: Path) -> Out:
+    code, result = auto.run(data, force=a.force)
+    return code, result, auto.format_text(result)
+
+
+def cmd_install_timer(a, data: Path) -> Out:
+    ok, lines = install.install_timer(data)
+    code, obj, text = _ok(lines, ok)
+    return (0 if ok else 1), obj, text
 
 
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--data", default=argparse.SUPPRESS, help="数据仓库目录")
+    common.add_argument("--json", action="store_true", help="输出 JSON")
     p = argparse.ArgumentParser(prog="hako", description="备份和恢复开发与桌面环境")
     p.add_argument(
         "--data", default=None, help="数据仓库目录, 默认 $HAKO_DATA 或 ~/.local/share/hako/data"
@@ -115,7 +102,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("capture", parents=[common], help="抓取当前环境并提交")
     s.add_argument("--dry-run", action="store_true", help="只列出会抓取什么")
-    s.add_argument("--json", action="store_true", help="输出 JSON")
     s.add_argument("--only", help="只处理这些模块, 逗号分隔")
     s.set_defaults(fn=cmd_capture)
 
@@ -126,16 +112,22 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dry-run", action="store_true", help="只打印计划")
     s.set_defaults(fn=cmd_restore)
 
+    s = sub.add_parser("history", parents=[common], help="快照历史, 新到旧")
+    s.add_argument("-n", type=int, default=30, help="最多几条, 默认 30")
+    s.set_defaults(fn=cmd_history)
+
+    s = sub.add_parser("auto", parents=[common], help="每日定时器调用: 健康检查, 自检, 抓取")
+    s.add_argument("--force", action="store_true", help="不管 20 小时间隔和开机时长, 照样抓取")
+    s.set_defaults(fn=cmd_auto)
+
     for name, fn, text in (
         ("health", cmd_health, "判断本次启动是否健康并打标签"),
         ("ack", cmd_ack, "确认系统正常, 恢复自动抓取"),
-        ("install-timer", cmd_install_timer, "安装用户级 systemd 定时器"),
+        ("install-timer", cmd_install_timer, "安装用户级 systemd 定时器 hako-auto.timer"),
+        ("status", cmd_status, "查看状态"),
+        ("doctor", cmd_doctor, "自检内核, 显卡驱动, 启动日志, 磁盘, pacman"),
     ):
         sub.add_parser(name, parents=[common], help=text).set_defaults(fn=fn)
-
-    s = sub.add_parser("status", parents=[common], help="查看状态")
-    s.add_argument("--json", action="store_true", help="输出 JSON")
-    s.set_defaults(fn=cmd_status)
     return p
 
 
@@ -143,7 +135,12 @@ def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     data = Path(a.data).expanduser() if a.data else state.default_data()
     try:
-        return a.fn(a, data.resolve())
-    except (manifest.ManifestError, gitstore.GitError) as e:
-        print(f"错误: {e}", file=sys.stderr)
-        return 1
+        code, obj, text = a.fn(a, data.resolve())
+    except (manifest.ManifestError, gitstore.GitError, OSError) as e:
+        code, obj, text = 1, {"error": str(e), "code": 1}, f"错误: {e}"
+    if a.json:
+        print(json.dumps(obj, indent=2, ensure_ascii=False))
+    else:
+        is_err = isinstance(obj, dict) and "error" in obj
+        print(text, file=sys.stderr if is_err else sys.stdout)
+    return code

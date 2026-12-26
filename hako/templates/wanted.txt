@@ -1,9 +1,8 @@
-# Packages hako restore installs; hand maintained, capture never overwrites it
+# Packages hako restore installs after required.txt; hand maintained, capture never overwrites it
 # Other explicit packages are kept in explicit.txt as reference only
 
 # dev
-base-devel git github-cli uv npm nvm rust go cmake ninja docker docker-compose jq tmux vim
-visual-studio-code-bin
+uv npm nvm rust go docker docker-compose jq tmux vim
 
 # desktop
 yakuake konsole dolphin kate spectacle gwenview ark filelight partitionmanager
@@ -13,13 +12,11 @@ adobe-source-han-sans-cn-fonts adobe-source-han-serif-cn-fonts noto-fonts-cjk no
 wqy-zenhei ttf-jetbrains-mono-nerd
 
 # input method
-fcitx5 fcitx5-qt fcitx5-gtk fcitx5-chinese-addons fcitx5-anthy fcitx5-configtool
-fcitx5-material-color fcitx5-skin-fluentdark-git vocotype-linux-fcitx5
+fcitx5-chinese-addons fcitx5-anthy fcitx5-material-color fcitx5-skin-fluentdark-git vocotype-linux-fcitx5
 
 # apps
-google-chrome firefox chromium telegram-desktop wechat-bin wemeet-bin obs-studio mpv qbittorrent
+google-chrome chromium telegram-desktop wechat-bin wemeet-bin obs-studio mpv qbittorrent
 tabby-bin btop libreoffice-still libreoffice-still-zh-cn
 
 # system bits
 zsh zsh-autosuggestions zsh-completions zsh-syntax-highlighting earlyoom zram-generator reflector
-paru
