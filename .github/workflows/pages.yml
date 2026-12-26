@@ -1,0 +1,48 @@
+name: pages
+
+# Publishes bootstrap/install.sh as the Pages index, so on the Arch ISO:
+#   curl -L <owner>.github.io/HX-Hako | bash
+on:
+  push:
+    branches: [main]
+    paths:
+      - "bootstrap/**"
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build site
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          # build.sh joins lib/*.sh into one file, fills in the owner, checks syntax and ASCII
+          bash bootstrap/build.sh site/index.html "${OWNER}"
+          cp site/index.html site/install.sh
+          touch site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
