@@ -1,0 +1,112 @@
+# Hako manifest: what to back up. src is relative to $HOME; anything outside $HOME is rejected
+# Global excludes (caches, sessions, credentials, *.bak*, kwinoutputconfig.json) always apply
+
+# VS Code
+[[item]]
+id = "vscode-user"
+module = "vscode"
+kind = "dir"
+src = ".config/Code/User"
+include = ["settings.json", "keybindings.json", "mcp.json", "chatLanguageModels.json", "snippets/**"]
+
+[[item]]
+id = "vscode-extensions"
+module = "vscode"
+kind = "command"
+capture = "code --list-extensions --show-versions"
+output = "extensions.txt"
+restore = "sed 's/@.*//' {file} | xargs -r -n1 code --install-extension"
+
+# Agent global prompts and config
+[[item]]
+id = "codex"
+module = "agents"
+kind = "dir"
+src = ".codex"
+include = ["AGENTS.md", "RTK.md", "config.toml", "hooks.json", "rules/**"]
+
+[[item]]
+id = "claude"
+module = "agents"
+kind = "dir"
+src = ".claude"
+include = ["CLAUDE.md", "RTK.md", "settings.json"]
+
+[[item]]
+id = "copilot"
+module = "agents"
+kind = "dir"
+src = ".copilot"
+include = ["copilot-instructions.md", "mcp-config.json", "config.json"]
+
+# Symlinks into HX-Home; only the link table is stored
+[[item]]
+id = "agents-skills"
+module = "agents"
+kind = "links"
+src = ".agents/skills"
+
+# KDE look, shortcuts, panels; kwinoutputconfig.json is deliberately absent
+[[item]]
+id = "kde-look"
+module = "desktop"
+kind = "dir"
+src = ".config"
+include = [
+  "kdeglobals", "kwinrc", "kwinrulesrc", "kglobalshortcutsrc", "kxkbrc", "kcminputrc",
+  "plasmarc", "plasmashellrc", "plasma-org.kde.plasma.desktop-appletsrc",
+  "konsolerc", "yakuakerc", "dolphinrc", "krunnerrc", "kscreenlockerrc", "ksplashrc",
+  "powerdevilrc", "spectaclerc", "katerc",
+]
+
+[[item]]
+id = "konveyor-config"
+module = "desktop"
+kind = "dir"
+src = ".config/konveyor"
+
+[[item]]
+id = "konveyor-script"
+module = "desktop"
+kind = "dir"
+src = ".local/share/kwin/scripts"
+
+[[item]]
+id = "konsole-data"
+module = "desktop"
+kind = "dir"
+src = ".local/share/konsole"
+
+# Consolas lives in /usr/share/fonts/WindowsFonts outside $HOME and is not backed up
+[[item]]
+id = "fonts"
+module = "desktop"
+kind = "dir"
+src = ".local/share/fonts"
+
+[[item]]
+id = "fcitx5"
+module = "desktop"
+kind = "dir"
+src = ".config/fcitx5"
+
+[[item]]
+id = "im-env"
+module = "desktop"
+kind = "file"
+src = ".config/environment.d/im.conf"
+
+[[item]]
+id = "autostart"
+module = "desktop"
+kind = "dir"
+src = ".config/autostart"
+exclude = ["*.disabled-by-hark"]
+
+# Shell
+[[item]]
+id = "shell"
+module = "shell"
+kind = "dir"
+src = "."
+include = [".zshrc", ".gitconfig", ".bashrc"]

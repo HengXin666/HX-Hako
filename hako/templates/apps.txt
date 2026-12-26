@@ -1,0 +1,6 @@
+# AppImages restored into ~/Apps: name owner/repo (latest release, first *x86_64.AppImage asset)
+HX-Pxy BileCig518/hx-pxy
+HX-Top BileCig518/HX-Top
+# HXLoLi Studio <owner/repo>
+# mimonitor-toolbox <owner/repo>
+# WocUwu <owner/repo>

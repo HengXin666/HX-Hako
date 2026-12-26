@@ -1,0 +1,150 @@
+import json
+import unittest
+
+from helpers import HakoCase
+
+from hako import gitstore, manifest, state
+
+SETTINGS = ".config/Code/User/settings.json"
+
+PROJ = """
+[[item]]
+id = "proj"
+module = "shell"
+kind = "dir"
+src = "proj"
+exclude = ["*.log"]
+"""
+
+
+class CaptureRestore(HakoCase):
+    def test_capture_edit_restore_displaces_edited_file(self):
+        self.put(SETTINGS, '{"a": 1}')
+        self.put(".zshrc", "export A=1\n")
+        self.init()
+        code, out = self.hako("capture")
+        self.assertEqual(code, 0, out)
+        self.put(SETTINGS, '{"a": 2}')
+
+        code, out = self.hako("restore", "--latest")
+
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.home / SETTINGS).read_text(), '{"a": 1}')
+        moved = list((self.home / ".hako-displaced").glob(f"*/{SETTINGS}"))
+        self.assertEqual([p.read_text() for p in moved], ['{"a": 2}'])
+        self.assertIn("上次用的显卡驱动: nvidia-open-dkms", out)
+        self.assertTrue(any("code --install-extension" in str(c) for c in self.fake.calls))
+        self.assertIn(["paru", "-S", "--needed", "--noconfirm"], [c[:4] for c in self.fake.calls])
+
+    def test_global_and_item_excludes(self):
+        for rel in (
+            "proj/a.txt",
+            "proj/keep/z.txt",
+            "proj/b.log",
+            "proj/settings.json.bak",
+            "proj/conf.bak-1/x",
+            "proj/cache/x",
+            "proj/sessions/y",
+            "proj/auth.json",
+            ".config/kdeglobals",
+            ".config/kwinoutputconfig.json",
+        ):
+            self.put(rel, "x")
+        self.init()
+        (self.data / "hako.toml").write_text(
+            manifest.DEFAULT_MANIFEST.read_text() + PROJ, encoding="utf-8"
+        )
+
+        code, out = self.hako("capture")
+
+        self.assertEqual(code, 0, out)
+        got = sorted(
+            p.relative_to(self.data / "files/proj").as_posix()
+            for p in (self.data / "files/proj").rglob("*")
+            if p.is_file()
+        )
+        self.assertEqual(got, ["a.txt", "keep/z.txt"])
+        self.assertTrue((self.data / "files/kde-look/kdeglobals").is_file())
+        self.assertFalse((self.data / "files/kde-look/kwinoutputconfig.json").exists())
+
+    def test_secret_file_not_captured_and_reported(self):
+        self.put("proj/key.txt", "OPENAI=sk-" + "a" * 30 + "\n")
+        self.put("proj/ok.txt", "hello\n")
+        self.init(PROJ)
+
+        code, out = self.hako("capture", "--json")
+
+        self.assertEqual(code, 0, out)
+        item = next(i for i in json.loads(out)["items"] if i["id"] == "proj")
+        self.assertEqual(len(item["secrets"]), 1)
+        self.assertIn("key.txt", item["secrets"][0])
+        self.assertNotIn("a" * 30, out)
+        self.assertFalse((self.data / "files/proj/key.txt").exists())
+        self.assertTrue((self.data / "files/proj/ok.txt").exists())
+
+    def test_dry_run_writes_nothing(self):
+        self.put("proj/a.txt", "x")
+        self.init(PROJ)
+        before = gitstore.head(self.data)
+
+        code, out = self.hako("capture", "--dry-run")
+
+        self.assertEqual(code, 0, out)
+        self.assertIn("proj", out)
+        self.assertEqual(gitstore.head(self.data), before)
+        self.assertFalse((self.data / "files").exists())
+
+    def test_restore_defaults_to_newest_good_tag(self):
+        self.put("proj/a.txt", "v1")
+        self.init(PROJ)
+        self.hako("capture")
+        v1 = gitstore.head(self.data)
+        code, out = self.hako("restore")
+        self.assertEqual(code, 2, out)
+        self.assertIn("--latest", out)
+
+        gitstore.tag(self.data, "good/20260101-0000-old", v1, date="2026-01-01T00:00:00Z")
+        self.put("proj/a.txt", "v2")
+        self.hako("capture")
+        self.assertNotEqual(gitstore.head(self.data), v1)
+
+        code, out = self.hako("restore")
+
+        self.assertEqual(code, 0, out)
+        self.assertIn(v1[:8], out)
+        self.assertEqual((self.home / "proj/a.txt").read_text(), "v1")
+
+    def test_restore_resume_skips_finished_items(self):
+        self.put(SETTINGS, "v1")
+        self.init()
+        self.hako("capture")
+        sha = gitstore.head(self.data)
+        self.put(SETTINGS, "v0")
+        self.fake.shell_rc = 1
+
+        code, out = self.hako("restore", "--latest", "--only", "vscode")
+
+        self.assertEqual(code, 1, out)
+        self.assertEqual((self.home / SETTINGS).read_text(), "v1")
+        self.assertEqual(state.load_progress(sha), {"item:vscode-user"})
+
+        self.put(SETTINGS, "edited-after")
+        self.fake.shell_rc = 0
+        code, out = self.hako("restore", "--latest", "--only", "vscode")
+
+        self.assertEqual(code, 0, out)
+        self.assertIn("[跳过] item:vscode-user", out)
+        self.assertEqual((self.home / SETTINGS).read_text(), "edited-after")
+        self.assertFalse(state.progress_path(sha).exists())
+
+
+class ManifestRejects(unittest.TestCase):
+    def test_absolute_and_parent_src_rejected(self):
+        for src in ("/etc", "../outside", "a/../../b", "~/.zshrc", ""):
+            text = f'[[item]]\nid = "x"\nmodule = "shell"\nkind = "dir"\nsrc = "{src}"\n'
+            with self.subTest(src=src), self.assertRaises(manifest.ManifestError):
+                manifest.parse(text)
+
+
+if __name__ == "__main__":
+    unittest.main()
