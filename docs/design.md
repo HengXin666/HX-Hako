@@ -25,18 +25,30 @@ capture 对每个文本文件做模式扫描 (API key, token, password 字段, �
 ## 裸机一条命令
 
 ```
-curl -fsSL https://raw.githubusercontent.com/BileCig518/HX-Hako/main/bootstrap/install.sh | bash -s -- --root /dev/nvme1n1p4 --keep-home /dev/nvme1n1p3 --data git@github.com:BileCig518/hx-hako-data.git
+curl -L <owner>.github.io/HX-Hako | bash
 ```
 
-在 Arch ISO 里跑, 只用 bash 和 ISO 自带工具
+HX-Hako 公开, GitHub Pages 把 `bootstrap/install.sh` 当首页发布 (部署时替换仓库主人); 数据仓库仍私有, 首次登录在桌面里 `gh auth login` 后再拉. 脚本只输出 ASCII (ISO 控制台显示不了中文), 不要求任何参数: 自动认出旧根分区和 home, 回车接受「格式化根, 保留 home 和 ESP」, 最后输入 yes. UEFI 与 BIOS, Intel 与 AMD 都支持
 
-1. 确认目标盘 (列出分区, 要求输入分区名确认); 只格式化 `--root`, `--keep-home` 原样挂载
-2. pacstrap 最小系统 (base linux linux-firmware intel-ucode grub efibootmgr os-prober networkmanager sudo zsh git python)
-3. chroot: 时区, locale zh_CN.UTF-8, 主机名, 用户, GRUB (带 os-prober 找 Windows), 启用 NetworkManager 与 sddm
-4. `--keep-home` 时 `/home` 不格式化, 但体验层仍从 good 快照覆盖, 被换下的文件移到 `~/.hako-displaced/<时间>/`; 坏状态如果在 `/home` 里也会被换掉
-5. 装一个一次性的首启用户单元: 第一次登录后跑 `hako restore` (软件清单, 再体验层), 完成后自删
+系统层装发行版默认值加必装组件 (Plasma, 火狐, VS Code, fcitx5, 华硕机器上的 ROG 工具), 恢复挂了也是一台能用的机器. 首次登录弹 Konsole 跑 `hako restore`, sudo 在窗口里问密码
 
-`--dry-run` 只打印将执行的命令
+## 必装模块
+
+`required = true` 的条目先恢复, 单独报告: 微信输入法 (wxv-ime + np-imed 内核与 BuildIn 数据, 用户词库), ROG, VS Code (设置, 插件, 自制 vsix), 火狐 (偏好, 容器, 搜索, 扩展; 不含密码和 cookie)
+
+## 大文件
+
+kind = blob: 打包后按内容算 sha256, 变了才传到数据仓库的 Release `hako-blobs`, git 里只存指针. 用于输入法内核数据 (220 MB) 和火狐扩展
+
+## 每天自动备份与自检
+
+`hako-auto.timer`: 开机 45 分钟后跑一次, 每天 21:00 补跑 (错过了开机补). 45 分钟是为了排在 15 分钟健康窗口之后, 正在崩的会话不会被抓进去. `hako auto` = 记健康启动 → `hako doctor` → 不是红灯且没暂停才 capture, 20 小时内抓过就跳过
+
+`hako doctor` 查: 内核与模块目录, headers, NVIDIA 的 dkms / 模块版本 / nvidia-smi, mkinitcpio kms 钩子, 失败的 systemd 单元, 本次启动错误日志数, 上次是否正常关机, 磁盘余量, pacman 依赖与锁. 红灯当天不备份, 这是防循环暴毙的第四层
+
+## 图形界面
+
+`gui/`: Qt Quick + HX-UI-Qt, 只通过 `hako <命令> --json` 读写 (契约见 cli-json.md). 概览, 快照时间线, 自检, 备份内容, 设置; CI 出 AppImage
 
 ## 以后
 

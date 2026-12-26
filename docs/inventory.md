@@ -20,7 +20,15 @@
 | 自制插件 | vscode-plugin-suite 的 Release, hx-vsc-data 的 vsix-library | 恢复时从 Release 装, 不进备份 |
 | 不要 | `globalStorage`, `workspaceStorage`, `History`, `sync` | 缓存与会话状态, 体积大且带机器状态 |
 
-hx-vsc-data 已经按机器名存过三份 (2026-01 Windows, 2026-01 Mac, 2026-04 Arch), 格式相同; HX-Hako 的 vscode 模块产出同样的四类文件, 旧仓库只读保留
+### 旧仓库 hx-vsc-data 评估
+
+结论: 能用, 但不该再当主力, 只读保留, 两样好东西搬进 HX-Hako
+
+- 用法: `uv run vscode-sync` 交互菜单, 导出时按「系统-主机名-时间」新建一整份目录 (configs, snippets, extensions.txt, vsix), 导入前先把当前配置再导出一份
+- 实际使用: 三份快照 (2026-01 Windows, 2026-01 Mac, 2026-04 Arch), 之后 8 个月没再备份; 原因是全靠手动, 没人会天天点
+- 问题: 每次整份复制, git 里看不出这次改了什么; 数据和工具代码在同一个仓库; 不扫密钥 (本机 `settings.json` 现在就有一处命中); 不备份 `mcp.json`; 导入是全量覆盖, 不能只退一个文件
+- 搬过来的: VS Code 变体检测 (Code, Code - OSS, VSCodium 三个目录都认); vsix 库 (自制插件 open-new-window, string-replacer 的离线包), 恢复时先装 vsix 再按清单装商店插件
+- 不搬的: Windows 和 Mac 路径. HX-Hako 先只管 Arch; 那两台机器以后要用时再加主机分组
 
 ## 二, 本机 Agent 上下文 (全局提示词)
 
