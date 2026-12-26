@@ -1,0 +1,102 @@
+# Qt GUI (gui/): build, unit tests, offscreen screenshot smoke, AppImage artifact. A gui-v<version> tag
+# (version = project(VERSION) in gui/CMakeLists.txt) also publishes a Release, which the GUI's updater reads.
+name: gui
+
+on:
+  pull_request:
+    paths: ["gui/**", "hako/**", ".github/workflows/gui.yml"]
+  push:
+    tags: ["gui-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    env:
+      # HX-UI-Qt sits under the same owner as this repo
+      HXUI_GIT: https://github.com/${{ github.repository_owner }}/HX-UI-Qt.git
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        run: |
+          VERSION="$(sed -nE 's/^project\(hx-hako-gui VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' gui/CMakeLists.txt)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#gui-v}" != "${VERSION}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match gui/CMakeLists.txt ${VERSION}"; exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
+
+      - name: System packages (build tools, xcb/wayland libs, CJK fonts for the screenshots)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build file patchelf fonts-noto-cjk \
+            libgl1-mesa-dev libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
+            libwayland-client0 libwayland-cursor0 libwayland-egl1
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Build and unit tests
+        run: |
+          cmake -S gui -B build/gui -G Ninja -DCMAKE_BUILD_TYPE=Release -DHXUI_GIT="${HXUI_GIT}"
+          cmake --build build/gui
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build/gui --output-on-failure
+
+      - name: Screenshot smoke (every page, dark and light, fixture data)
+        run: |
+          QT_QPA_PLATFORM=offscreen HAKO_FIXTURES=gui/fixtures \
+            build/gui/hx-hako --screenshot-dir shots --screenshot-all
+          test "$(ls shots/*.png | wc -l)" -ge 10
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gui-screenshots
+          path: shots/*.png
+
+      - name: Build AppImage
+        env:
+          HAKO_EXPECT_VERSION: ${{ env.VERSION }}
+          HAKO_APPIMAGE_TOOLS: ${{ runner.temp }}/appimage-tools
+        run: gui/packaging/build-appimage.sh
+
+      - name: Smoke test (the AppImage starts and reports its version)
+        run: |
+          out="$(APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen "gui/dist/HX-Hako-${VERSION}-x86_64.AppImage" --version)"
+          echo "${out}"
+          case "${out}" in *"${VERSION}"*) ;; *) echo "::error::--version did not print ${VERSION}"; exit 1 ;; esac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HX-Hako-${{ env.VERSION }}-appimage
+          path: |
+            gui/dist/HX-Hako-*.AppImage
+            gui/dist/SHA256SUMS
+
+      - name: Publish release gui-v${{ env.VERSION }}
+        if: startsWith(github.ref, 'refs/tags/gui-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gui-v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: HX-Hako ${{ env.VERSION }} (desktop GUI)
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            gui/dist/HX-Hako-${{ env.VERSION }}-x86_64.AppImage
+            gui/dist/SHA256SUMS
