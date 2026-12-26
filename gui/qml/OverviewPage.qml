@@ -12,6 +12,9 @@ Page {
 
     readonly property var st: store.status
     readonly property var last: st ? st.last_auto : null
+    // the last capture that made a commit; an auto run that was skipped or unchanged is not one
+    readonly property string lastCapAt: st && st.head ? st.head.date : store.history.length ? store.history[0].date : ""
+    readonly property bool lastFailed: !!(last && last.result === "failed")
     readonly property var good: st ? st.newest_good : null
     readonly property var tr: store.tracked
     readonly property var doc: store.doctor
@@ -65,11 +68,11 @@ Page {
             spacing: Theme.space4
             StatusLine {
                 Layout.fillWidth: true
-                iconName: !page.last ? "circle-dot" : page.last.result === "failed" ? "circle-x"
-                        : page.last.result === "skipped" ? "pause" : "circle-check"
-                text: page.last ? "上次备份 " + Fmt.ago(page.last.at) + " · " + Fmt.resultText(page.last.result)
-                                : page.store.loaded ? "还没有自动备份过" : "正在读取…"
-                tone: page.last ? Fmt.resultTone(page.last.result) : "neutral"
+                iconName: page.lastFailed ? "circle-x" : page.lastCapAt ? "circle-check" : "circle-dot"
+                text: page.lastFailed ? "上次自动备份失败 " + Fmt.ago(page.last.at)
+                    : page.lastCapAt ? "上次备份 " + Fmt.ago(page.lastCapAt)
+                    : page.store.loaded ? "还没有备份过" : "正在读取…"
+                tone: page.lastFailed ? "danger" : page.lastCapAt ? "success" : "neutral"
             }
             Badge {
                 visible: !!(page.st && page.st.timers && page.st.timers.auto)
@@ -78,18 +81,26 @@ Page {
                 dot: true
             }
         }
+        Text {
+            Layout.fillWidth: true
+            visible: !!(page.last && page.last.result === "skipped")
+            text: page.last ? "今天的自动备份已跳过: " + (page.last.detail || "原因未知") + " (" + Fmt.ago(page.last.at) + ")" : ""
+            color: Theme.mutedForeground
+            font.pixelSize: Theme.fontSmall
+            wrapMode: Text.Wrap
+        }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space6
             StatTile {
                 Layout.fillWidth: true
-                value: page.last ? Fmt.when(page.last.at) : "—"
-                caption: page.last && page.last.detail ? "上次备份 · " + page.last.detail : "上次备份"
+                value: page.lastCapAt ? Fmt.when(page.lastCapAt) : "—"
+                caption: page.st && page.st.head ? "上次备份 · " + Fmt.short(page.st.head.sha) : "上次备份"
             }
             StatTile {
                 Layout.fillWidth: true
                 value: page.good ? Fmt.when(page.good.date) : "暂无"
-                caption: page.good ? "最新可靠快照 · " + page.good.sha : "最新可靠快照"
+                caption: page.good ? "最新可靠快照 · " + Fmt.short(page.good.sha) : "最新可靠快照"
                 tint: page.good ? Theme.success : Theme.mutedForeground
             }
             StatTile {
@@ -110,7 +121,7 @@ Page {
             visible: !!page.tr
             spacing: Theme.space4
             Text {
-                text: page.tr ? page.tr.sha : ""
+                text: page.tr ? Fmt.short(page.tr.sha) : ""
                 color: Theme.foreground
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fontBody

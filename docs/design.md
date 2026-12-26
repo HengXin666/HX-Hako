@@ -5,7 +5,7 @@
 ## 数据形状
 
 - 清单 `hako.toml`: 条目登记表, 每条 `id`, `module` (vscode / agents / desktop / shell / packages / apps), `kind` (file / dir / command), `src` (相对 `~`), `include` / `exclude` 通配, `secret_scan` (默认开), `hosts` (空表示所有主机)
-- 数据仓库: 私有聚合仓库 `__HX-Data__` 的 `hako` 分支 (孤儿分支, 一个应用一个分支, main 只放 README). 树里是 `files/<id>/...` 和 `packages/*.txt`, `apps.txt`, `meta.json` (主机名, 内核, 抓取时间, 本次启动 id). 每次 capture 是一个提交; git 就是版本库
+- 数据仓库: 私有聚合仓库 `__HX-Data__` 的 `hako` 分支 (孤儿分支, 一个应用一个分支, main 只放 README). 树里是 `files/<id>/...` 和 `packages/*.txt`, `apps.txt`, `meta.json` (主机名, 内核, 抓取时间, 本次启动 id), `index.json` (每个条目的文件, 大小, sha256, 因疑似密钥没备份的文件; 部分克隆读不到大小, 所以抓取时写下, `hako show` 只读它). 每次 capture 是一个提交; git 就是版本库
 - 只临时读写: 每个命令把分支 `--filter=blob:none --single-branch` 克隆进临时目录 (`$XDG_RUNTIME_DIR`, 权限 700), 写的命令提交后推送 (被别的机器抢先就 `pull --rebase` 重试 3 次, 同一处改动以本机这次为准), 结束时删掉临时目录, 出错也删. 与 HX-Git-DB 同一套做法, 但自己实现: hako 要标签, 历史和 `git archive`, 且只用标准库. 为什么: 聚合仓库的约定是主分支不放数据, 任何时候只临时读写; 私域内容不在本机留副本, 换机器或重装时也没有一份旧克隆需要同步
 - 本机只留状态: `~/.local/state/hako/` 下的 state.json (暂停, 健康计数), 恢复进度, 以及元数据缓存 history.json (提交的 sha, 时间, 标题, 主机, 标签, 改了哪些条目; 不含文件内容). 每次会话结束刷新缓存, `status` / `history` 默认读它, 不联网 (GUI 靠它秒开), `--refresh` 才去远端
 - 健康标记: git 标签, 带 `hako/` 前缀以免和聚合仓库里别的应用冲突, 也只拉取和推送 `hako/*`. `hako/good/<日期>` 表示这份经过验证, `hako/suspect/<日期>` 表示抓取后那次启动没有正常关机
@@ -51,7 +51,7 @@ kind = blob: 打包后按内容算 sha256, 变了才传到数据仓库的 Releas
 
 ## 图形界面
 
-`gui/`: Qt Quick + HX-UI-Qt, 只通过 `hako <命令> --json` 读写 (契约见 cli-json.md). 概览, 快照时间线, 自检, 备份内容, 设置; CI 出 AppImage
+`gui/`: Qt Quick + HX-UI-Qt, 只通过 `hako <命令> --json` 读写 (契约见 cli-json.md). 概览, 快照时间线, 快照内容 (`hako show`, 逐个文件看), 自检, 下次备份预览 (`capture --dry-run`), 设置; CI 出 AppImage
 
 ## 以后
 

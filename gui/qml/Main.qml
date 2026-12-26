@@ -18,8 +18,9 @@ AppWindow {
     readonly property var pages: [
         { key: "overview", title: "概览", icon: "layout-dashboard" },
         { key: "snapshots", title: "快照", icon: "git-branch" },
+        { key: "browse", title: "快照内容", icon: "folder-open" },
         { key: "doctor", title: "自检", icon: "shield-check" },
-        { key: "content", title: "备份内容", icon: "package" },
+        { key: "content", title: "下次备份预览", icon: "package" },
         { key: "settings", title: "设置", icon: "settings" }
     ]
     readonly property string docLevel: appStore.doctor ? appStore.doctor.level : ""
@@ -84,7 +85,7 @@ AppWindow {
         appIcon: "qrc:/icons/hx-hako.png"
         SidebarSection { text: "备份" }
         Repeater {
-            model: win.pages.slice(0, 4)
+            model: win.pages.slice(0, 5)
             delegate: SidebarItem {
                 required property var modelData
                 required property int index
@@ -92,7 +93,8 @@ AppWindow {
                 iconName: modelData.icon
                 selected: win.page === index
                 count: modelData.key === "snapshots" ? appStore.history.length
-                     : modelData.key === "content" && appStore.capture ? appStore.capture.items.length : -1
+                     : modelData.key === "content" && appStore.capture ? appStore.capture.items.length
+                     : modelData.key === "browse" && appStore.snapshot && appStore.snapshot.summary ? appStore.snapshot.summary.items : -1
                 badge: modelData.key === "doctor" && (win.docLevel === "warn" || win.docLevel === "fail")
                        ? Fmt.levelText(win.docLevel) : modelData.key === "overview" && appStore.status && appStore.status.paused
                        ? "已暂停" : ""
@@ -104,8 +106,8 @@ AppWindow {
             SidebarItem {
                 text: "设置"
                 iconName: "settings"
-                selected: win.page === 4
-                onClicked: win.page = 4
+                selected: win.page === 5
+                onClicked: win.page = 5
             }
         ]
     }
@@ -113,10 +115,14 @@ AppWindow {
     Loader {
         id: pageLoader
         anchors.fill: parent
-        sourceComponent: [overview, snapshots, doctor, content, settings][win.page]
+        sourceComponent: [overview, snapshots, browse, doctor, content, settings][win.page]
     }
     Component { id: overview; OverviewPage { store: appStore; onNavigate: key => win.go(key) } }
-    Component { id: snapshots; SnapshotsPage { store: appStore } }
+    Component {
+        id: snapshots
+        SnapshotsPage { store: appStore; onBrowse: sha => { appStore.loadSnapshot(sha); win.go("browse"); } }
+    }
+    Component { id: browse; BrowsePage { store: appStore } }
     Component { id: doctor; DoctorPage { store: appStore } }
     Component { id: content; ContentPage { store: appStore } }
     Component {
@@ -138,12 +144,18 @@ AppWindow {
                 { page: 0, extra: "preview", file: "preview-dialog" },
                 { page: 1, extra: "restore", file: "restore-dialog" },
                 { page: 1, extra: "running", file: "restore-running" },
+                { page: 2, extra: "kdeglobals", file: "browse-kdeglobals" },
                 { page: 0, extra: "paused", file: "paused" }
             ];
             extras.forEach((e, k) => out.push(Object.assign({}, e, { theme: theme,
                 file: theme + "-" + String(pages.length + k + 1).padStart(2, "0") + "-" + e.file })));
         }
         return out;
+    }
+    // the shooter waits for this before each grab: with real data the pages fill in from slow commands
+    function shotReady() {
+        for (const k in appStore.pending) return false;
+        return true;
     }
     property var savedStatus: null
     function prepareShot(shot) {
@@ -152,6 +164,7 @@ AppWindow {
         if (shot.extra === "preview") pageLoader.item.openPreview();
         else if (shot.extra === "restore") pageLoader.item.openRestore(3);
         else if (shot.extra === "running") pageLoader.item.showRunning(3);
+        else if (shot.extra === "kdeglobals") pageLoader.item.pickFile("kde-look", "kdeglobals");
         else if (shot.extra === "paused") {
             savedStatus = appStore.status;
             appStore.status = Object.assign({}, appStore.status || {}, { paused: true,

@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Layouts
 import HxUi
+import "fmt.js" as Fmt
 
 Page {
     id: page
@@ -21,7 +22,7 @@ Page {
         KeyValueRow { key: "分支"; value: page.st && page.st.branch ? page.st.branch : "—"; mono: true }
         KeyValueRow {
             key: "当前提交"
-            value: page.st && page.st.head ? page.st.head.sha + "  " + page.st.head.subject : "—"
+            value: page.st && page.st.head ? Fmt.short(page.st.head.sha) + "  " + page.st.head.subject : "—"
             mono: true
         }
         KeyValueRow { key: "调用的命令"; value: page.store.hako.program; mono: true }

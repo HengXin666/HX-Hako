@@ -17,6 +17,10 @@ QtObject {
     property string restoreState: "" // "" | running | done | failed
     property string lastError: ""
     property string focusSha: ""     // snapshot to select when the 快照 page opens
+    property var snapshot: null      // show --json for browseSha ("" = newest good, else HEAD)
+    property string browseSha: ""
+    property var fileView: null      // show --file for fileSpec
+    property string fileSpec: ""
 
     // what is in flight, by kind
     property var busy: ({})
@@ -62,6 +66,20 @@ QtObject {
         start("restore", "restore", ["--at", sha]);
     }
 
+    function loadSnapshot(sha) {
+        browseSha = sha || "";
+        snapshot = null;
+        fileSpec = "";
+        fileView = null;
+        start("show", "show", browseSha ? ["--at", browseSha] : []);
+    }
+    function openFile(spec) {
+        fileSpec = spec;
+        fileView = null;
+        start("file", "show", (browseSha ? ["--at", browseSha] : []).concat(["--file", spec]));
+    }
+    function wants(args, key, value) { return value === "" ? args.indexOf(key) < 0 : args.indexOf(value) >= 0; }
+
     function changedCount(items) { let n = 0; for (const it of items || []) if (it.changed) n++; return n; }
 
     property Connections conn: Connections {
@@ -73,6 +91,8 @@ QtObject {
             case "history": store.history = json || []; break;
             case "doctor": store.doctor = json; break;
             case "preview": store.capture = json; break;
+            case "show": if (store.wants(args, "--at", store.browseSha)) store.snapshot = json; break;
+            case "file": if (args.indexOf(store.fileSpec) >= 0) store.fileView = json; break;
             case "backup":
                 store.notify(json && json.commit ? "已备份, " + store.changedCount(json.items) + " 项有变化"
                                                   : "已检查, 没有变化", "success");
@@ -97,6 +117,11 @@ QtObject {
                 store.restoreState = "failed";
             }
             if (kind === "plan") store.restorePlan = { error: error, steps: [] };
+            if (kind === "show" && store.wants(args, "--at", store.browseSha)) store.snapshot = { error: error, items: [] };
+            if (kind === "file" && args.indexOf(store.fileSpec) >= 0) {
+                store.fileView = { error: error, path: store.fileSpec };
+                return; // shown in the viewer, e.g. a binary file
+            }
             if (kind !== "status") store.notify(error, "error");
         }
         function onOutput(id, line) {

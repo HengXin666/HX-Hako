@@ -140,8 +140,16 @@ void HakoClient::runFixture(int id, const QString &cmd, const QStringList &args)
     emit runningChanged();
     QString name = cmd;
     // a fixture per variant when present: capture-dry-run.json, else capture.json
-    if (args.contains(QStringLiteral("--dry-run")) && QFile::exists(fixtures_ + QLatin1Char('/') + cmd + QStringLiteral("-dry-run.json")))
+    const auto has = [this](const QString &n) { return QFile::exists(fixtures_ + QLatin1Char('/') + n + QStringLiteral(".json")); };
+    if (args.contains(QStringLiteral("--dry-run")) && has(cmd + QStringLiteral("-dry-run")))
         name = cmd + QStringLiteral("-dry-run");
+    // show --file a/kdeglobals: show-file-kdeglobals.json when present, else show-file.json
+    const qsizetype fi = args.indexOf(QStringLiteral("--file"));
+    if (fi >= 0) {
+        const QString base = fi + 1 < args.size() ? QFileInfo(args.at(fi + 1)).completeBaseName() : QString();
+        const QString variant = cmd + QStringLiteral("-file-") + base;
+        name = !base.isEmpty() && has(variant) ? variant : cmd + QStringLiteral("-file");
+    }
     QFile f(fixtures_ + QLatin1Char('/') + name + QStringLiteral(".json"));
     if (!f.open(QIODevice::ReadOnly)) {
         emit failed(id, cmd, args, QStringLiteral("没有样例数据: %1").arg(f.fileName()));

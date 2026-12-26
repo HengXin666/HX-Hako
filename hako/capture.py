@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import blob, config, gh, gitstore, health, manifest, secrets, sh, state
+from . import blob, config, gh, gitstore, health, index, manifest, secrets, sh, state
 from .manifest import Item
 
 CODE_CLIS = ("code", "code-oss", "codium")
@@ -51,6 +51,8 @@ class Ctx:
     data: Path
     dry: bool
     blob_repo: str | None = None
+    # blob id -> [(archive path, bytes)] of this run, for index.json
+    blob_members: dict = field(default_factory=dict)
 
 
 def _current(dest: Path) -> dict[str, bytes]:
@@ -168,6 +170,7 @@ def capture_blob(item: Item, ctx: Ctx, rep: Report) -> None:
         return
     sha, kept, total, rep.secrets = blob.digest(item, pairs)
     rep.files, rep.bytes = len(kept), total
+    ctx.blob_members[item.id] = [(arc, path.stat().st_size) for arc, path in kept]
     old = blob.read_pointer(ctx.data, item.id)
     rep.changed = not old or old.get("sha256") != sha
     if ctx.dry or not rep.changed:
@@ -250,8 +253,9 @@ def run(remote: config.Remote, only: set[str] | None = None, dry: bool = False) 
 def _capture(data: Path, ctx: Ctx, only: set[str] | None) -> tuple[dict, dict]:
     host = socket.gethostname()
     reports = []
-    for item in manifest.load(manifest.manifest_path(data)):
-        if (only and item.module not in only) or not item.on_host(host):
+    items = [i for i in manifest.load(manifest.manifest_path(data)) if i.on_host(host)]
+    for item in items:
+        if only and item.module not in only:
             continue
         rep = Report(item.id, item.module, required=item.required)
         CAPTURERS[item.kind](item, ctx, rep)
@@ -262,10 +266,15 @@ def _capture(data: Path, ctx: Ctx, only: set[str] | None) -> tuple[dict, dict]:
     result = {"dry_run": ctx.dry, "commit": None, "warnings": warnings}
     result["items"] = [asdict(r) for r in reports]
     meta = {"captured_at": datetime.now(UTC).replace(microsecond=0).isoformat()}
-    if ctx.dry or (gitstore.head(data) and not gitstore.dirty(data, ignore=("meta.json",))):
+    if ctx.dry or (
+        gitstore.head(data)
+        and (data / index.NAME).is_file()
+        and not gitstore.dirty(data, ignore=("meta.json", index.NAME))
+    ):
         return result, meta
     meta = {"host": host, "kernel": platform.release(), **meta, "boot_id": health.read_boot_id()}
     (data / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    index.write(data, index.build(data, result["items"], items, ctx.blob_members, meta))
     result["commit"] = gitstore.commit_all(data, f"capture {host} {meta['captured_at']}")
     return result, meta
 

@@ -20,6 +20,7 @@ from . import (
     install,
     manifest,
     restore,
+    show,
     state,
 )
 from .config import Remote
@@ -87,6 +88,13 @@ def cmd_history(a, r: Remote) -> Out:
     return 0, rows, info.format_history(rows)
 
 
+def cmd_show(a, r: Remote) -> Out:
+    code, result = show.run(r, a.at, a.file, a.raw, a.refresh)
+    text = None if a.json else show.format_text(result, a.raw)
+    result.pop("_raw", None)
+    return code, result, text
+
+
 def cmd_doctor(a, r: Remote) -> Out:
     result = doctor.run()
     return (1 if result["level"] == "fail" else 0), result, doctor.format_text(result)
@@ -135,6 +143,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="不管 20 小时间隔和开机时长, 照样抓取")
     s.set_defaults(fn=cmd_auto)
 
+    s = sub.add_parser("show", parents=[common], help="看快照里存了什么, 或其中一个文件的内容")
+    s.add_argument("--at", help="指定版本, 默认最新的 hako/good/*, 没有就 HEAD")
+    s.add_argument("--file", help="打印一个文件: <条目 id>/<条目内路径>")
+    s.add_argument("--raw", action="store_true", help="二进制文件也输出")
+    s.add_argument("--refresh", action="store_true", help="不用本地缓存, 去远端读")
+    s.set_defaults(fn=cmd_show)
+
     for name, fn, text in (
         ("health", cmd_health, "判断本次启动是否健康并打标签"),
         ("ack", cmd_ack, "确认系统正常, 恢复自动抓取"),
@@ -158,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
         code, obj, text = 1, {"error": str(e), "code": 1}, f"错误: {e}"
     if a.json:
         print(json.dumps(obj, indent=2, ensure_ascii=False))
-    else:
+    elif text is not None:
         is_err = isinstance(obj, dict) and "error" in obj
         print(text, file=sys.stderr if is_err else sys.stdout)
     return code

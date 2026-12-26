@@ -8,6 +8,7 @@ Page {
     id: page
     required property Store store
     property int sel: -1
+    signal browse(string sha)
     readonly property var snap: sel >= 0 && sel < store.history.length ? store.history[sel] : null
 
     title: "快照"
@@ -66,11 +67,13 @@ Page {
         sortLocally: false
         columns: [
             { key: "date", title: "时间", width: 150, format: v => Fmt.when(v) },
-            { key: "sha", title: "提交", width: 96, mono: true },
+            { key: "sha", title: "提交", width: 96, mono: true, format: v => Fmt.short(v) },
             { key: "host", title: "主机", width: 80 },
             { key: "state", title: "状态", width: 96, format: v => Fmt.stateText(v), badge: v => Fmt.stateTone(v) },
-            { key: "changed", title: "变化的条目", flex: 1, format: v => (v || []).join(", ") }
+            { key: "changed", title: "变化的条目", flex: 1, format: v => (v || []).join(", ") },
+            { key: "browse", icon: "eye", tip: "查看内容", width: 40 }
         ]
+        onCellAction: (row, key, data) => page.browse(data.sha)
         onSelectedRowChanged: page.sel = selectedRow
         onRowActivated: (row, data) => page.openRestore(row)
     }
@@ -79,9 +82,14 @@ Page {
         id: detail
         Layout.fillWidth: true
         visible: !!page.snap
-        title: page.snap ? "快照 " + page.snap.sha : ""
+        title: page.snap ? "快照 " + Fmt.short(page.snap.sha) : ""
         subtitle: page.snap ? Fmt.when(page.snap.date) + " · " + Fmt.ago(page.snap.date) : ""
         actions: [
+            Button {
+                text: "查看内容"
+                iconName: "eye"
+                onClicked: page.browse(page.snap.sha)
+            },
             Button {
                 kind: page.snap && page.snap.state === "suspect" ? "danger" : "primary"
                 text: "恢复这个快照"

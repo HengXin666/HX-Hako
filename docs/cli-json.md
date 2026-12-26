@@ -66,6 +66,37 @@
 
 `result` 与 `last_auto.result` 同一组取值
 
+## hako show --json [--at REV] [--refresh]
+
+```json
+{"rev": "hako/good/20261224-2100-abc1234", "sha": "abc1234...", "is_good": true,
+ "date": "...", "subject": "capture rog ...", "captured_at": "...", "host": "rog",
+ "has_index": true, "cached": false,
+ "summary": {"items": 14, "files": 212, "bytes": 1843200, "secret_skipped": 1},
+ "items": [{"id": "vscode-user", "module": "vscode", "kind": "dir", "required": true,
+            "store": "files/vscode-user/", "bytes": 15401, "blob": null,
+            "files": [{"path": "settings.json", "bytes": 4210, "sha256": "...", "text": true}],
+            "secret_skipped": ["mcp.json: secret-field"], "skipped": []}]}
+```
+
+快照里存了什么, 读数据分支根目录的 `index.json` (capture 每次提交都写). `--at` 不给时取最新的 `hako/good/*`, 没有就 HEAD; `rev` 是实际用的版本, `is_good` 表示这个提交有 good 标签
+
+- `kind` 取 manifest 的 kind, 另有 `packages` (pacman 清单) 和 `meta` (条目 id 为 `_meta`: hako.toml, apps.txt, meta.json); `summary` 不算 `_meta`
+- `store`: 条目文件在树里的前缀, 文件的树路径是 `store + path`
+- `blob` 条目: `blob` 为 `{"asset", "sha256", "bytes", "files"}`, `files` 是包里的成员 (`sha256` 为 null, `text` 为 false), 内容在 Release 里, 不能 `--file`
+- `secret_skipped`: 疑似密钥, 没写进快照的文件 (`<路径>: <模式>`)
+- `has_index` 为 false: 快照早于 index.json, `files` 只有路径, 各处 `bytes`, `sha256`, `text` 为 null
+- `cached`: 来自本机缓存 `~/.local/state/hako/index-<sha>.json` (留最近 5 份); 有历史缓存时不联网, `--refresh` 强制读远端
+
+## hako show --json --file ITEM_ID/PATH [--at REV] [--raw]
+
+```json
+{"rev": "HEAD", "sha": "...", "item": "vscode-user", "path": "vscode-user/settings.json",
+ "bytes": 4210, "text": "{...}", "truncated": false, "binary": false}
+```
+
+`text` 最多 256 KB, 超出时 `truncated` 为 true. 二进制文件默认报错; 加 `--raw` 时 `binary` 为 true, `text` 是 base64, 另有 `"encoding": "base64"`
+
 ## hako ack --json, hako install-timer --json
 
 `{"ok": true, "detail": "..."}`

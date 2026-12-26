@@ -20,6 +20,9 @@ hako auto [--force]          每日定时器调用: 健康检查, 自检, 能备
 hako doctor                  自检内核, 显卡驱动, 启动日志, 磁盘, pacman; 有 fail 时退出码 1
 hako history [-n 30] [--refresh]
                              快照历史: 每个提交的状态 (good / suspect / candidate / plain) 和改了哪些条目
+hako show [--at REV] [--file ID/PATH [--raw]] [--refresh]
+                             快照里存了什么: 每个条目的文件, 大小, 疑似密钥没备份的文件 (读 index.json);
+                             --file 打印一个文件的内容, 二进制要 --raw
 hako status [--refresh]      数据仓库和分支, HEAD, 最新 good, 是否暂停, 观察中的提交, 定时器, 上次自动运行;
                              status 和 history 读本地缓存 (~/.local/state/hako/history.json, 只有提交元数据,
                              每次读写数据仓库后更新), 不联网; --refresh 先从远端刷新

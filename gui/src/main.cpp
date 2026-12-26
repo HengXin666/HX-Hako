@@ -1,6 +1,6 @@
 // hx-hako: Qt Quick GUI for HX-Hako. Options:
 //   --version                print the version and quit
-//   --page NAME              start on a page: overview | snapshots | doctor | content | settings
+//   --page NAME              start on a page: overview | snapshots | browse | doctor | content | settings
 //   --theme MODE             system | dark | light (default: the saved choice, else system)
 //   --screenshot-dir DIR     with --screenshot-all: render every page in dark and light (plus the open
 //   --screenshot-all         dialogs) to DIR/<theme>-<NN>-<name>.png, then quit. Use HAKO_FIXTURES for data.

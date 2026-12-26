@@ -69,6 +69,18 @@ private slots:
         QVERIFY(bad.wait(2000));
         QVERIFY(bad.at(0).at(3).toString().contains("没有样例数据"));
     }
+    void fixtureShowFile() {
+        qputenv("HAKO_FIXTURES", HAKO_FIXTURE_DIR);
+        HakoClient c;
+        QSignalSpy ok(&c, &HakoClient::finished);
+        c.run("show", {"--at", "5b81d04", "--file", "kde-look/kdeglobals"});
+        c.run("show", {"--file", "vscode-user/settings.json"});
+        c.run("show");
+        QTRY_COMPARE_WITH_TIMEOUT(ok.size(), 3, 2000);
+        QVERIFY(ok.at(0).at(3).toMap().value("text").toString().contains("[KDE]"));
+        QCOMPARE(ok.at(1).at(3).toMap().value("item").toString(), QStringLiteral("vscode-user"));
+        QVERIFY(ok.at(2).at(3).toMap().value("items").toList().size() > 10);
+    }
     void programFromEnv() {
         QProcessEnvironment env;
         env.insert("HAKO_BIN", "/opt/hako/bin/hako");

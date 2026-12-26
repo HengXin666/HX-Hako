@@ -1,4 +1,4 @@
-// 备份内容: capture --dry-run items grouped by module, totals, size bars, and secret hits that were not
+// 下次备份预览: capture --dry-run items (what the next backup would take, not a stored snapshot) grouped by module, totals, size bars, and secret hits that were not
 // backed up.
 import QtQuick
 import QtQuick.Layouts
@@ -13,8 +13,8 @@ Page {
     readonly property var groups: Fmt.groupItems(items)
     readonly property var hits: Fmt.secretHits(items)
 
-    title: "备份内容"
-    subtitle: "只备份体验层 (编辑器, AI 代理, 桌面, Shell, 软件清单); 驱动, 内核, /etc 这些系统层永远不进备份"
+    title: "下次备份预览"
+    subtitle: "现在备份会抓到什么 (还没存). 已存的快照里有什么, 看「快照内容」. 只备份体验层 (编辑器, AI 代理, 桌面, Shell, 软件清单); 驱动, 内核, /etc 这些系统层永远不进备份"
     actions: [
         Button {
             size: "sm"

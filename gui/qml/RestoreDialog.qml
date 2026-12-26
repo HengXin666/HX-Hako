@@ -27,7 +27,7 @@ Item {
 
     Dialog {
         id: confirm
-        title: root.snap ? "恢复到 " + root.snap.sha + " (" + Fmt.when(root.snap.date) + ")?" : ""
+        title: root.snap ? "恢复到 " + Fmt.short(root.snap.sha) + " (" + Fmt.when(root.snap.date) + ")?" : ""
         text: "下面是将要执行的步骤. 被换下的文件会移到 ~/.hako-displaced/, 中断后重跑会从断点继续."
         iconName: root.snap && root.snap.state === "suspect" ? "triangle-alert" : "rotate-ccw"
         iconColor: root.snap && root.snap.state === "suspect" ? Theme.destructive : Theme.brand

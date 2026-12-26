@@ -126,6 +126,17 @@ def show(repo: Path, sha: str, path: str) -> str | None:
     return None if p.returncode else p.stdout
 
 
+def show_bytes(repo: Path, sha: str, path: str) -> bytes | None:
+    """A file's raw bytes at sha; fetches that one blob in a partial clone"""
+    p = subprocess.run(["git", "-C", str(repo), "show", f"{sha}:{path}"], capture_output=True)
+    return None if p.returncode else p.stdout
+
+
+def ls_tree(repo: Path, sha: str) -> list[str]:
+    """Every file path at sha, names only (sizes would fetch each blob)"""
+    return git(repo, "ls-tree", "-r", "--name-only", "--full-tree", sha).splitlines()
+
+
 def extract(repo: Path, sha: str, dest: Path) -> None:
     p = subprocess.run(
         ["git", "-C", str(repo), "archive", "--format=tar", sha], capture_output=True

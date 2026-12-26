@@ -2,7 +2,7 @@
 
 Qt Quick 桌面界面, 组件全部来自 HX-UI-Qt. 只通过 `hako <命令> --json` (见 `../docs/cli-json.md`) 读写, 不碰数据仓库
 
-页面: 概览 (立即备份 / 预览备份 / 暂停时恢复自动备份), 快照 (时间线, 表格, 先看计划再恢复), 自检, 备份内容, 设置
+页面: 概览 (立即备份 / 预览备份 / 暂停时恢复自动备份), 快照 (时间线, 表格, 先看计划再恢复, 查看内容), 快照内容 (`hako show`: 条目, 文件, 只读查看文本), 自检, 下次备份预览 (`capture --dry-run`), 设置
 
 ```sh
 cmake -S gui -B build/gui -G Ninja   # HX-UI-Qt 地址由 origin 推出; 推不出时加 -DHXUI_GIT=<url>
