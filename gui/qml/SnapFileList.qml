@@ -14,6 +14,7 @@ ColumnLayout {
     readonly property bool isBlob: !!(item && item.blob)
     readonly property var files: item ? item.files || [] : []
     readonly property var secrets: item ? item.secret_skipped || [] : []
+    readonly property var redacted: item ? item.redacted || [] : []
     signal opened(string path)
     spacing: Theme.space2
 
@@ -89,6 +90,22 @@ ColumnLayout {
             Text {
                 text: "疑似密钥, 没备份: " + modelData
                 color: Theme.warning
+                font.pixelSize: Theme.fontCaption
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+        }
+    }
+    Repeater {
+        model: root.redacted
+        delegate: RowLayout {
+            required property string modelData
+            Layout.fillWidth: true
+            spacing: Theme.space2
+            Icon { name: "key"; size: 14; color: Theme.mutedForeground }
+            Text {
+                text: "密钥值已换成占位符, 恢复时保留本机的值: " + modelData
+                color: Theme.mutedForeground
                 font.pixelSize: Theme.fontCaption
                 elide: Text.ElideRight
                 Layout.fillWidth: true

@@ -39,6 +39,7 @@ class Report:
     files: int = 0
     bytes: int = 0
     secrets: list[str] = field(default_factory=list)
+    redacted: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     changed: bool = False
     required: bool = False
@@ -82,6 +83,18 @@ def mirror(dest: Path, want: dict[str, bytes], dry: bool = False) -> bool:
     return True
 
 
+def _redact(item: Item, rep: Report, rel: str, data: bytes) -> bytes | None:
+    """Secret values become a marker; a file that can't be redacted (a private key) is dropped"""
+    if not item.secret_scan:
+        return data
+    out, hits = secrets.redact(data)
+    if out is None:
+        rep.secrets.append(f"{rel}: {', '.join(hits)}")
+    elif hits:
+        rep.redacted.append(f"{rel}: {', '.join(hits)}")
+    return out
+
+
 def _collect(item: Item, rep: Report, pairs: list[tuple[str, Path]]) -> dict[str, bytes]:
     want = {}
     for rel, path in pairs:
@@ -90,9 +103,8 @@ def _collect(item: Item, rep: Report, pairs: list[tuple[str, Path]]) -> dict[str
         except OSError as e:
             rep.skipped.append(f"{rel}: 读不了 ({e.strerror})")
             continue
-        hits = secrets.scan(data) if item.secret_scan else []
-        if hits:
-            rep.secrets.append(f"{rel}: {', '.join(hits)}")
+        data = _redact(item, rep, rel, data)
+        if data is None:
             continue
         want[rel] = data
         rep.files += 1
@@ -196,9 +208,8 @@ def capture_blob(item: Item, ctx: Ctx, rep: Report) -> None:
 
 
 def _collect_bytes(item: Item, rep: Report, name: str, data: bytes) -> dict[str, bytes]:
-    hits = secrets.scan(data) if item.secret_scan else []
-    if hits:
-        rep.secrets.append(f"{name}: {', '.join(hits)}")
+    data = _redact(item, rep, name, data)
+    if data is None:
         return {}
     rep.files, rep.bytes = 1, len(data)
     return {name: data}
@@ -287,6 +298,7 @@ def format_text(result: dict) -> str:
         mark = " 有变化" if it.get("changed") else ""
         lines.append(f"{it['id']:<20} 文件 {it['files']:>4}  {it['bytes']:>9} 字节{mark}")
         lines += [f"  密钥命中, 未写入: {s}" for s in it["secrets"]]
+        lines += [f"  密钥值已换成占位符: {s}" for s in it.get("redacted", [])]
         lines += [f"  跳过: {s}" for s in it["skipped"]]
     lines += [f"警告: {w}" for w in result.get("warnings", [])]
     if result["dry_run"]:

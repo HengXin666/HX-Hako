@@ -11,7 +11,20 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import blob, cache, capture, config, gh, gitstore, ime, manifest, sh, software, state
+from . import (
+    blob,
+    cache,
+    capture,
+    config,
+    gh,
+    gitstore,
+    ime,
+    manifest,
+    secrets,
+    sh,
+    software,
+    state,
+)
 from .manifest import Item
 
 # packages first so experience files land on a system that has the programs
@@ -56,6 +69,16 @@ def _pending(root: Path, base: Path) -> list[tuple[Path, Path, bool]]:
     return out
 
 
+def _keep_local_secrets(dest: Path, ctx: Ctx) -> None:
+    """A restored file with redacted values takes them back from the file it displaced"""
+    data = dest.read_bytes()
+    if secrets.REDACTED not in data:
+        return
+    old = ctx.displaced / dest.relative_to(ctx.home)
+    if old.is_file():
+        dest.write_bytes(secrets.merge_redacted(data, old.read_bytes()))
+
+
 def place_tree(root: Path, base: Path, ctx: Ctx) -> tuple[int, int]:
     """Copy root over base, displacing changed files; (written, displaced)"""
     wrote = moved = 0
@@ -65,6 +88,7 @@ def place_tree(root: Path, base: Path, ctx: Ctx) -> tuple[int, int]:
             moved += 1
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, dest)
+        _keep_local_secrets(dest, ctx)
         wrote += 1
     return wrote, moved
 

@@ -127,6 +127,7 @@ def build(data: Path, reports: list[dict], manifest_items: list, members: dict, 
                 "bytes": blob_head["bytes"] if blob_head else sum(f["bytes"] for f in files),
                 "blob": blob_head,
                 "secret_skipped": list(rep.get("secrets", [])),
+                "redacted": list(rep.get("redacted", [])),
                 "skipped": list(rep.get("skipped", [])),
             }
         )

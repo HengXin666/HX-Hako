@@ -65,8 +65,9 @@ class CaptureRestore(HakoCase):
         self.assertTrue((data / "files/kde-look/kdeglobals").is_file())
         self.assertFalse((data / "files/kde-look/kwinoutputconfig.json").exists())
 
-    def test_secret_file_not_captured_and_reported(self):
+    def test_secret_values_redacted_and_private_keys_dropped(self):
         self.put("proj/key.txt", "OPENAI=sk-" + "a" * 30 + "\n")
+        self.put("proj/id_ed25519", "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n")
         self.put("proj/ok.txt", "hello\n")
         self.init(PROJ)
 
@@ -74,12 +75,29 @@ class CaptureRestore(HakoCase):
 
         self.assertEqual(code, 0, out)
         item = next(i for i in json.loads(out)["items"] if i["id"] == "proj")
-        self.assertEqual(len(item["secrets"]), 1)
-        self.assertIn("key.txt", item["secrets"][0])
+        self.assertEqual(item["secrets"], ["id_ed25519: private-key"])
+        self.assertEqual(item["redacted"], ["key.txt: sk-key"])
         self.assertNotIn("a" * 30, out)
         data = self.data
-        self.assertFalse((data / "files/proj/key.txt").exists())
+        self.assertEqual((data / "files/proj/key.txt").read_text(), "OPENAI=HAKO-REDACTED\n")
+        self.assertFalse((data / "files/proj/id_ed25519").exists())
         self.assertTrue((data / "files/proj/ok.txt").exists())
+
+    def test_restore_keeps_local_secret_value(self):
+        token = "t" * 24
+        self.put(SETTINGS, '{\n  "a": 1,\n  "api_key": "' + token + '"\n}\n')
+        self.init()
+        code, out = self.hako("capture")
+        self.assertEqual(code, 0, out)
+        self.put(SETTINGS, '{\n  "a": 2,\n  "api_key": "' + token + '"\n}\n')
+
+        code, out = self.hako("restore", "--latest")
+
+        self.assertEqual(code, 0, out)
+        got = (self.home / SETTINGS).read_text()
+        self.assertIn('"a": 1', got)
+        self.assertIn(token, got)
+        self.assertNotIn("HAKO-REDACTED", got)
 
     def test_dry_run_writes_nothing(self):
         self.put("proj/a.txt", "x")

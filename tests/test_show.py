@@ -25,7 +25,7 @@ src = "big"
 """
 
 SETTINGS = '{"editor.fontSize": 14}\n'
-SECRET = 'api_key = "' + "x" * 20 + '"\n'
+SECRET = "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n"
 
 
 class Show(HakoCase):
@@ -74,7 +74,7 @@ class Show(HakoCase):
         self.assertTrue(st["text"])
         self.assertFalse(files["icon.png"]["text"])
         self.assertEqual(conf["bytes"], sum(f["bytes"] for f in conf["files"]))
-        self.assertEqual(conf["secret_skipped"], ["token.conf: secret-field"])
+        self.assertEqual(conf["secret_skipped"], ["token.conf: private-key"])
         big = items["big"]
         self.assertEqual(big["blob"]["files"], 2)
         self.assertEqual(
