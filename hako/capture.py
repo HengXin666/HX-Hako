@@ -8,9 +8,13 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import blob, config, gh, gitstore, health, index, manifest, secrets, sh, state
 from .manifest import Item
+
+if TYPE_CHECKING:
+    from hx_git_db import DataBase
 
 CODE_CLIS = ("code", "code-oss", "codium")
 
@@ -249,7 +253,7 @@ def run(remote: config.Remote, only: set[str] | None = None, dry: bool = False) 
     if not remote.url:
         return 1, {"error": "还没有配置数据仓库, 先运行 hako init <仓库地址>", "code": 1}
     with gitstore.session(remote.url, remote.branch, write=not dry) as s:
-        result, meta = _capture(s.path, Ctx(Path.home(), s.path, dry, gh.slug(remote.url)), only)
+        result, meta = _capture(s.db, Ctx(Path.home(), s.path, dry, gh.slug(remote.url)), only)
     result["warnings"] += s.warnings
     if dry:
         return 0, result
@@ -261,7 +265,8 @@ def run(remote: config.Remote, only: set[str] | None = None, dry: bool = False) 
     return 0, result
 
 
-def _capture(data: Path, ctx: Ctx, only: set[str] | None) -> tuple[dict, dict]:
+def _capture(db: "DataBase", ctx: Ctx, only: set[str] | None) -> tuple[dict, dict]:
+    data = ctx.data
     host = socket.gethostname()
     reports = []
     items = [i for i in manifest.load(manifest.manifest_path(data)) if i.on_host(host)]
@@ -278,15 +283,15 @@ def _capture(data: Path, ctx: Ctx, only: set[str] | None) -> tuple[dict, dict]:
     result["items"] = [asdict(r) for r in reports]
     meta = {"captured_at": datetime.now(UTC).replace(microsecond=0).isoformat()}
     if ctx.dry or (
-        gitstore.head(data)
+        db.head()
         and (data / index.NAME).is_file()
-        and not gitstore.dirty(data, ignore=("meta.json", index.NAME))
+        and not gitstore.dirty(db, ignore=("meta.json", index.NAME))
     ):
         return result, meta
     meta = {"host": host, "kernel": platform.release(), **meta, "boot_id": health.read_boot_id()}
     (data / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     index.write(data, index.build(data, result["items"], items, ctx.blob_members, meta))
-    result["commit"] = gitstore.commit_all(data, f"capture {host} {meta['captured_at']}")
+    result["commit"] = db.commit(f"capture {host} {meta['captured_at']}")
     return result, meta
 
 

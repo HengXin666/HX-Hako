@@ -1,10 +1,12 @@
 import json
+import os
+import sys
 import unittest
 from unittest import mock
 
-from helpers import HakoCase
+from helpers import HakoCase, head
 
-from hako import gh, gitstore, ime, software, state
+from hako import gh, ime, software, state
 
 PROJ = '[[item]]\nid = "proj"\nmodule = "shell"\nkind = "dir"\nsrc = "proj"\n'
 FF = ".config/mozilla/firefox"
@@ -39,12 +41,12 @@ class Contract(HakoCase):
         self.put("proj/a.txt", "1")
         self.init(PROJ)
         self.hako("capture")
-        first = gitstore.head(self.data)
+        first = head(self.data)
         shas = []
         for v in ("2", "3", "4"):
             self.put("proj/a.txt", v)
             self.hako("capture")
-            shas.append(gitstore.head(self.data))
+            shas.append(head(self.data))
         self.tag(f"hako/good/20260101-0000-{shas[0][:8]}", shas[0])
         self.tag(f"hako/suspect/20260102-{shas[1][:8]}", shas[1])
         st = state.load()
@@ -97,7 +99,7 @@ class Contract(HakoCase):
         self.assertLess(ids.index("ime:wxv-ime"), ids.index("item:fcitx5"))
         self.assertLess(ids.index("item:np-imed-kernel"), ids.index("ime:np-imed-live"))
         self.assertFalse(next(s for s in steps if s["id"] == "item:shell")["required"])
-        self.assertEqual(r["sha"], gitstore.head(self.data))
+        self.assertEqual(r["sha"], head(self.data))
 
     def test_vscode_variant_dir_and_cli(self):
         self.put(".config/VSCodium/User/settings.json", '{"v": 1}')
@@ -179,7 +181,24 @@ class Small(HakoCase):
         timer = (units / "hako-auto.timer").read_text()
         for line in ("OnBootSec=45min", "OnCalendar=*-*-* 21:00", "Persistent=true"):
             self.assertIn(line, timer)
-        self.assertIn("-m hako auto", (units / "hako-auto.service").read_text())
+        venv = self.home / ".local/share/hako/venv"
+        self.assertIn(
+            f"ExecStart={venv}/bin/python -m hako auto", (units / "hako-auto.service").read_text()
+        )
+
+    def test_setup_venv_installs_gitdb_and_writes_wrapper(self):
+        with mock.patch.dict(os.environ, {"HAKO_GITDB_SRC": "/src/HX-Git-DB"}):
+            code, out = self.hako("setup-venv", "--json")
+        self.assertEqual(code, 0, out)
+        venv = self.home / ".local/share/hako/venv"
+        self.assertIn([sys.executable, "-m", "venv", str(venv)], self.fake.calls)
+        self.assertEqual(self.fake.calls[-1][:4], [f"{venv}/bin/python", "-m", "pip", "install"])
+        self.assertEqual(self.fake.calls[-1][-1], "/src/HX-Git-DB")
+        wrapper = self.home / ".local/bin/hako"
+        lines = wrapper.read_text().splitlines()
+        self.assertEqual(lines[0], "#!/bin/sh")
+        self.assertTrue(lines[1].endswith(f'exec {venv}/bin/python -m hako "$@"'))
+        self.assertTrue(os.access(wrapper, os.X_OK))
 
 
 if __name__ == "__main__":

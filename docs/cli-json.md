@@ -97,6 +97,6 @@
 
 `text` 最多 256 KB, 超出时 `truncated` 为 true. 二进制文件默认报错; 加 `--raw` 时 `binary` 为 true, `text` 是 base64, 另有 `"encoding": "base64"`
 
-## hako ack --json, hako install-timer --json
+## hako ack --json, hako install-timer --json, hako setup-venv --json
 
 `{"ok": true, "detail": "..."}`

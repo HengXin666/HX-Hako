@@ -8,8 +8,12 @@ import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import gitstore, state
+
+if TYPE_CHECKING:
+    from hx_git_db import DataBase
 
 DEPTH = 200
 _CHANGED = re.compile(r"^(?:files|commands)/([^/]+)/|^(?:links|blobs)/([^/]+)\.json$|^(packages)/")
@@ -30,51 +34,51 @@ def changed_ids(paths: list[str]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def _host(repo: Path, sha: str, subject: str) -> str:
+def _host(db: "DataBase", sha: str, subject: str) -> str:
     # The subject is "capture <host> <time>"; meta.json is a blob fetch in a partial clone
     parts = subject.split()
     if len(parts) > 2 and parts[0] == "capture":
         return parts[1]
-    raw = gitstore.show(repo, sha, "meta.json")
+    raw = db.read_at(sha, "meta.json")
     try:
         return (json.loads(raw).get("host") if raw else None) or ""
     except ValueError:
         return ""
 
 
-def _newest_good(repo: Path) -> dict | None:
-    good = gitstore.tags(repo, GOOD)
+def _newest_good(db: "DataBase") -> dict | None:
+    good = db.tags(GOOD)
     if not good:
         return None
-    info = gitstore.commit_info(repo, good[0]) or {}
+    info = gitstore.commit_info(db, good[0]) or {}
     fmt = "--format=%(creatordate:iso-strict)"
-    date = gitstore.git(repo, "for-each-ref", fmt, f"refs/tags/{good[0]}") or info.get("date")
+    date = db.git("for-each-ref", fmt, f"refs/tags/{good[0]}") or info.get("date")
     return {"tag": good[0], "sha": info.get("sha"), "date": date}
 
 
-def build(repo: Path) -> dict:
-    by_commit = gitstore.tags_by_commit(repo)
+def build(db: "DataBase") -> dict:
+    by_commit = db.tags_by_commit(gitstore.TAG_NS)
     commits = [
         {
-            "sha": c["sha"],
-            "date": c["date"],
-            "subject": c["subject"],
-            "host": _host(repo, c["sha"], c["subject"]),
-            "tags": by_commit.get(c["sha"], []),
-            "changed": changed_ids(c["paths"]),
+            "sha": c.sha,
+            "date": c.date,
+            "subject": c.subject,
+            "host": _host(db, c.sha, c.subject),
+            "tags": by_commit.get(c.sha, []),
+            "changed": changed_ids(c.files),
         }
-        for c in gitstore.log_changes(repo, DEPTH)
+        for c in db.log(DEPTH)
     ]
     return {
-        "head": gitstore.commit_info(repo, "HEAD") if gitstore.head(repo) else None,
-        "newest_good": _newest_good(repo),
+        "head": gitstore.commit_info(db, "HEAD"),
+        "newest_good": _newest_good(db),
         "commits": commits,
     }
 
 
-def refresh(s: "gitstore.Session") -> dict:
+def refresh(db: "DataBase") -> dict:
     now = datetime.now(UTC).replace(microsecond=0).isoformat()
-    body = {"remote": s.url, "branch": s.branch, "refreshed_at": now, **build(s.path)}
+    body = {"remote": db.repo_url, "branch": db.branch, "refreshed_at": now, **build(db)}
     state.write_json(path(), body)
     return body
 

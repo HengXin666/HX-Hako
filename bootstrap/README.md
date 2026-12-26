@@ -57,7 +57,7 @@ curl -L <owner>.github.io/HX-Hako | bash
 
 登录 KDE 后自动开一个 Konsole 窗口跑 `firstboot.sh`:
 
-1. 等网络, 拉取或克隆数据仓库 (`hako init`); 地址没给就弹窗问; 克隆失败就在窗口里跑 `gh auth login`
+1. 等网络, `hako setup-venv` 把 hx-git-db 装进 hako 自己的 venv, 拉取或克隆数据仓库 (`hako init`); 地址没给就弹窗问; 克隆失败就在窗口里跑 `gh auth login`
 2. `hako restore`, 取最近的 good 快照; 一个 good 快照都没有时弹窗问是否用最新提交, 选否就停下
 3. `hako install-timer`
 4. 装软件时 sudo 在窗口里问密码, 不留免密 sudoers; 成功后删掉自启动项

@@ -2,10 +2,9 @@
 
 import shutil
 import socket
-import sys
 from pathlib import Path
 
-from . import config, gitstore, manifest, sh
+from . import config, gitstore, manifest, setup_venv, sh
 
 # 45 min after boot is past the 15 min health window, so a session that crashes early never
 # gets captured; 21:00 catches the day's changes on a machine that stays on; Persistent=true
@@ -48,13 +47,13 @@ def init(url: str | None, branch: str | None) -> list[str]:
     made: list[str] = []
     with gitstore.session(url, branch, write=True, create=True) as s:
         data = s.path
-        if not gitstore.head(data):
+        if not s.db.head():
             lines.append(f"远端没有分支 {branch}, 新建为孤儿分支 (不动其他分支)")
         for src, rel in SEEDS:
             _seed(src, data, rel, made)
         manifest.load(data / "hako.toml")
         # An empty remote refuses releases, so this commit goes out before any blob upload
-        gitstore.commit_all(data, "init hako data")
+        s.db.commit("init hako data")
     lines += [f"写入 {m}" for m in made] + s.warnings
     lines.append(
         f"主机名 {socket.gethostname()}; 主机专属软件写进 packages/required.<主机名>.txt"
@@ -64,11 +63,10 @@ def init(url: str | None, branch: str | None) -> list[str]:
 
 
 def unit_text(desc: str, sub: str) -> str:
-    pkg_root = Path(__file__).resolve().parent.parent
     return (
         f"[Unit]\nDescription=hako: {desc}\n\n[Service]\nType=oneshot\n"
-        f'Environment="PYTHONPATH={pkg_root}"\n'
-        f"ExecStart={sys.executable} -m hako {sub}\n"
+        f'Environment="PYTHONPATH={setup_venv.source_root()}"\n'
+        f"ExecStart={setup_venv.python()} -m hako {sub}\n"
     )
 
 
@@ -85,9 +83,11 @@ def _remove_old(unit_dir: Path, lines: list[str]) -> None:
 
 
 def install_timer() -> tuple[bool, list[str]]:
+    ok, lines = setup_venv.setup()
+    if not ok:
+        return False, lines
     unit_dir = Path.home() / ".config/systemd/user"
     unit_dir.mkdir(parents=True, exist_ok=True)
-    lines: list[str] = []
     _remove_old(unit_dir, lines)
     for name, (desc, sub, timer) in UNITS.items():
         (unit_dir / f"{name}.service").write_text(unit_text(desc, sub), encoding="utf-8")

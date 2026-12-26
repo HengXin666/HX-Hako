@@ -4,7 +4,8 @@ import shutil
 import unittest
 from unittest import mock
 
-from helpers import HakoCase, git
+from helpers import HakoCase, git, head
+from hx_git_db import sync as gitdb_sync
 
 from hako import capture, config, gitstore, state
 
@@ -66,15 +67,15 @@ class Store(HakoCase):
     def test_only_hako_tags_are_fetched_and_pushed(self):
         self.init()
         peek = self.data
-        gitstore.tag(peek, "release-1", gitstore.head(peek))
+        git("tag", "-a", "release-1", "-m", "release-1", head(peek), cwd=peek)
         git("push", "-q", "origin", "refs/tags/release-1", cwd=peek)
         r = self.cfg()
 
         with gitstore.session(r.url, r.branch, write=True) as s:
-            self.assertFalse(gitstore.tag_exists(s.path, "release-1"))
-            sha = gitstore.head(s.path)
-            gitstore.tag(s.path, "other/x", sha)
-            gitstore.tag(s.path, "hako/good/20260101-0000-x", sha)
+            self.assertNotIn("release-1", s.db.tags())
+            sha = s.db.head()
+            s.db.tag("other/x", sha)
+            s.db.tag("hako/good/20260101-0000-x", sha)
 
         self.assertEqual(self.remote_tags(), ["hako/good/20260101-0000-x", "release-1"])
 
@@ -130,10 +131,13 @@ class Store(HakoCase):
         self.hako("capture")
         self.put("proj/a.txt", "2")
         self.boot = "bootb"  # meta.json differs from the first capture even within one second
-        real = gitstore._push_branch
+        real = gitdb_sync._run_git
         calls = []
 
-        def racing(repo, branch):
+        def racing(args, cwd, **kw):
+            branch = args[-1]
+            if args[0] != "push" or branch.startswith("refs/tags/"):
+                return real(args, cwd, **kw)
             calls.append(branch)
             if len(calls) == 1:
                 other = self.tmp / "other"
@@ -143,9 +147,13 @@ class Store(HakoCase):
                 git("add", "-A", cwd=other)
                 git("commit", "-q", "-m", "capture other now", cwd=other)
                 git("push", "-q", "origin", f"HEAD:refs/heads/{branch}", cwd=other)
-            return real(repo, branch)
+            return real(args, cwd, **kw)
 
-        with mock.patch("hako.gitstore._push_branch", racing):
+        # Another machine pushes between this clone's fetch and its first push
+        with (
+            mock.patch.object(gitdb_sync, "_run_git", racing),
+            mock.patch.object(gitdb_sync, "RETRY_DELAY", 0),
+        ):
             code, out = self.hako("capture", "--json")
 
         self.assertEqual(code, 0, out)
@@ -154,7 +162,7 @@ class Store(HakoCase):
         self.assertEqual(json.loads(out)["commit"], head)
         self.assertIn(head, state.load()["health"])
         data = self.data
-        subjects = gitstore.git(data, "log", "-3", "--format=%s").splitlines()
+        subjects = git("log", "-3", "--format=%s", cwd=data).splitlines()
         self.assertTrue(subjects[0].startswith("capture "))
         self.assertEqual(subjects[1], "capture other now")
         self.assertEqual((data / "files/proj/a.txt").read_text(), "2")

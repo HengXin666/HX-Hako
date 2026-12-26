@@ -20,6 +20,7 @@ from . import (
     install,
     manifest,
     restore,
+    setup_venv,
     show,
     state,
 )
@@ -105,10 +106,18 @@ def cmd_auto(a, r: Remote) -> Out:
     return code, result, auto.format_text(result)
 
 
-def cmd_install_timer(a, r: Remote) -> Out:
-    ok, lines = install.install_timer()
-    code, obj, text = _ok(lines, ok)
+def _exit(result: tuple[bool, list[str]]) -> Out:
+    ok, lines = result
+    _, obj, text = _ok(lines, ok)
     return (0 if ok else 1), obj, text
+
+
+def cmd_install_timer(a, r: Remote) -> Out:
+    return _exit(install.install_timer())
+
+
+def cmd_setup_venv(a, r: Remote) -> Out:
+    return _exit(setup_venv.setup())
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -154,6 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("health", cmd_health, "判断本次启动是否健康并打标签"),
         ("ack", cmd_ack, "确认系统正常, 恢复自动抓取"),
         ("install-timer", cmd_install_timer, "安装用户级 systemd 定时器 hako-auto.timer"),
+        ("setup-venv", cmd_setup_venv, "建 hako 自己的 venv 装 hx-git-db, 写 ~/.local/bin/hako"),
         ("doctor", cmd_doctor, "自检内核, 显卡驱动, 启动日志, 磁盘, pacman"),
     ):
         sub.add_parser(name, parents=[common], help=text).set_defaults(fn=fn)

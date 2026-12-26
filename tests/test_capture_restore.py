@@ -1,9 +1,9 @@
 import json
 import unittest
 
-from helpers import HakoCase
+from helpers import HakoCase, head
 
-from hako import gitstore, manifest, state
+from hako import manifest, state
 
 SETTINGS = ".config/Code/User/settings.json"
 
@@ -102,30 +102,30 @@ class CaptureRestore(HakoCase):
     def test_dry_run_writes_nothing(self):
         self.put("proj/a.txt", "x")
         self.init(PROJ)
-        before = gitstore.head(self.data)
+        before = head(self.data)
 
         code, out = self.hako("capture", "--dry-run")
 
         self.assertEqual(code, 0, out)
         self.assertIn("proj", out)
-        self.assertEqual(gitstore.head(self.data), before)
+        self.assertEqual(head(self.data), before)
         self.assertFalse((self.data / "files").exists())
 
     def test_restore_defaults_to_newest_good_tag(self):
         self.put("proj/a.txt", "v1")
         self.init(PROJ)
         self.hako("capture")
-        v1 = gitstore.head(self.data)
+        v1 = head(self.data)
         code, out = self.hako("restore")
         self.assertEqual(code, 2, out)
         self.assertIn("--latest", out)
 
         # Older plain good/ tags from before the hako/ namespace are ignored
-        self.tag("good/20991231-0000-other", gitstore.head(self.data))
+        self.tag("good/20991231-0000-other", head(self.data))
         self.tag("hako/good/20260101-0000-old", v1, date="2026-01-01T00:00:00Z")
         self.put("proj/a.txt", "v2")
         self.hako("capture")
-        self.assertNotEqual(gitstore.head(self.data), v1)
+        self.assertNotEqual(head(self.data), v1)
 
         code, out = self.hako("restore")
 
@@ -137,7 +137,7 @@ class CaptureRestore(HakoCase):
         self.put(SETTINGS, "v1")
         self.init()
         self.hako("capture")
-        sha = gitstore.head(self.data)
+        sha = head(self.data)
         self.put(SETTINGS, "v0")
         self.fake.shell_rc = 1
 

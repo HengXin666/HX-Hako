@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import (
     blob,
@@ -26,6 +27,9 @@ from . import (
     state,
 )
 from .manifest import Item
+
+if TYPE_CHECKING:
+    from hx_git_db import DataBase
 
 # packages first so experience files land on a system that has the programs
 _ORDER = {"packages": 0, "apps": 1}
@@ -284,20 +288,18 @@ def plan(items: list[Item], ctx: Ctx, only: set[str] | None) -> list[Step]:
     return sorted(steps, key=lambda s: (not s.required, _ORDER.get(s.module, 2)))
 
 
-def resolve_rev(data: Path, at: str | None, latest: bool) -> tuple[str | None, str]:
+def resolve_rev(db: "DataBase", at: str | None, latest: bool) -> tuple[str | None, str]:
     """(sha, label) or (None, error message)"""
     if at:
-        try:
-            return gitstore.rev_commit(data, at), at
-        except gitstore.GitError:
-            return None, f"找不到版本 {at}"
+        sha = db.rev_parse(at)
+        return (sha, at) if sha else (None, f"找不到版本 {at}")
     if latest:
-        sha = gitstore.head(data)
+        sha = db.head()
         return (sha, "HEAD") if sha else (None, "数据仓库还没有任何提交")
-    good = gitstore.tags(data, cache.GOOD)
+    good = db.tags(cache.GOOD)
     if not good:
         return None, f"还没有 {cache.GOOD}* 快照; 用 --latest 取最新提交, 或用 --at <版本> 指定"
-    return gitstore.rev_commit(data, good[0]), good[0]
+    return db.rev_parse(good[0]), good[0]
 
 
 def _step_json(s: Step, done: set[str]) -> dict:
@@ -310,9 +312,9 @@ def _step_json(s: Step, done: set[str]) -> dict:
 def _checkout(remote: config.Remote, at: str | None, latest: bool, tree: Path) -> tuple:
     """Extract the chosen snapshot into tree in a read session; (sha, label)"""
     with gitstore.session(remote.url, remote.branch) as s:
-        sha, label = resolve_rev(s.path, at, latest)
+        sha, label = resolve_rev(s.db, at, latest)
         if sha:
-            gitstore.extract(s.path, sha, tree)
+            s.db.export(sha, tree)
     return sha, label
 
 

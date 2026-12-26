@@ -6,8 +6,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import config, gitstore, sh, state
+
+if TYPE_CHECKING:
+    from hx_git_db import DataBase
 
 GOOD_BOOTS = 3
 GOOD_AGE = timedelta(hours=24)
@@ -117,10 +121,10 @@ def judge(
     return st, tags, notes
 
 
-def commit_boots(data: Path) -> dict[str, str]:
+def commit_boots(db: "DataBase") -> dict[str, str]:
     out = {}
-    for sha in gitstore.log_shas(data):
-        raw = gitstore.show(data, sha, "meta.json")
+    for sha in [e.sha for e in db.log(200)]:
+        raw = db.read_at(sha, "meta.json")
         try:
             bid = json.loads(raw).get("boot_id") if raw else None
         except ValueError:
@@ -130,15 +134,15 @@ def commit_boots(data: Path) -> dict[str, str]:
     return out
 
 
-def _apply(repo: Path, tags: list[tuple[str, str]], notes: list[str]) -> None:
+def _apply(db: "DataBase", tags: list[tuple[str, str]], notes: list[str]) -> None:
     for name, sha in tags:
         prefix = name.rsplit("/", 1)[0] + "/"
-        if any(t.endswith(sha[:8]) for t in gitstore.tags(repo, prefix)):
+        if any(t.endswith(sha[:8]) for t in db.tags(prefix)):
             continue
         try:
-            gitstore.tag(repo, name, sha)
+            db.tag(name, sha)
             notes.append(f"打标签 {name}")
-        except gitstore.GitError as e:
+        except RuntimeError as e:
             notes.append(f"打标签 {name} 失败: {e}")
 
 
@@ -156,8 +160,8 @@ def run(
     if obs.prev_clean is False and remote.url:
         try:
             with gitstore.session(remote.url, remote.branch, write=True) as s:
-                new, tags, notes = judge(st, obs, commit_boots(s.path), now)
-                _apply(s.path, tags, notes)
+                new, tags, notes = judge(st, obs, commit_boots(s.db), now)
+                _apply(s.db, tags, notes)
             state.save(new)
             return notes + s.warnings
         except gitstore.GitError as e:
@@ -168,7 +172,7 @@ def run(
     new, tags, notes = judge(st, obs, {}, now)
     if tags and remote.url:
         with gitstore.session(remote.url, remote.branch, write=True) as s:
-            _apply(s.path, tags, notes)
+            _apply(s.db, tags, notes)
         notes += s.warnings
     state.save(new)
     return notes

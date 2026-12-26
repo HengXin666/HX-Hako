@@ -61,8 +61,12 @@ ask_text() { # ask_text 文本 默认值 -> stdout
 
 notify() { has notify-send && notify-send -a HX-Hako "$1" "$2" || true; }
 
+# hako setup-venv 写的包装脚本: hako 自己的 venv (装着 hx-git-db) 跑 $TOOL_DIR 里的源码
+HAKO_BIN=$HOME/.local/bin/hako
 hako() {
-	if has hako; then
+	if [[ -x $HAKO_BIN ]]; then
+		"$HAKO_BIN" "$@"
+	elif has hako; then
 		command hako "$@"
 	else
 		PYTHONPATH=$TOOL_DIR${PYTHONPATH:+:$PYTHONPATH} python3 -m hako "$@"
@@ -148,6 +152,13 @@ gh_login() { # 私有仓库要先登录; 登录名写进 GH_LOGIN (没登录时�
 	fi
 	GH_LOGIN=$(gh api user -q .login 2>/dev/null) || GH_LOGIN=
 }
+
+# 0. 系统 Python 不让 pip --user, hx-git-db 装进 ~/.local/share/hako/venv, 再写 $HAKO_BIN
+if ! is_done venv || [[ ! -x $HAKO_BIN ]]; then
+	log "hako setup-venv (pip 安装 hx-git-db)"
+	PYTHONPATH=$TOOL_DIR${PYTHONPATH:+:$PYTHONPATH} python3 -m hako setup-venv || fail "hako setup-venv 失败"
+	done_mark venv
+fi
 
 # 1. 数据仓库: 只记下地址和分支 (hako init 在远端没有这个分支时新建孤儿分支)
 if ! is_done init; then

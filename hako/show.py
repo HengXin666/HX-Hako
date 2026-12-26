@@ -8,8 +8,12 @@ import base64
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import cache, config, gitstore, index, manifest, secrets, state
+
+if TYPE_CHECKING:
+    from hx_git_db import DataBase
 
 KEEP = 5
 TEXT_CAP = 256 * 1024
@@ -55,31 +59,27 @@ def _offline(remote: config.Remote, at: str | None) -> dict | None:
     return {**result, "cached": True}
 
 
-def _resolve(repo: Path, at: str | None) -> tuple[str, str]:
+def _resolve(db: "DataBase", at: str | None) -> tuple[str, str]:
+    label = at or next(iter(db.tags(cache.GOOD)), None) or "HEAD"
+    sha = db.rev_parse(label)
+    if sha:
+        return sha, label
     if at:
-        try:
-            return gitstore.rev_commit(repo, at), at
-        except gitstore.GitError:
-            raise gitstore.GitError(f"找不到版本 {at}") from None
-    good = gitstore.tags(repo, cache.GOOD)
-    if good:
-        return gitstore.rev_commit(repo, good[0]), good[0]
-    if not gitstore.head(repo):
-        raise gitstore.GitError("数据分支还没有任何提交")
-    return gitstore.rev_commit(repo, "HEAD"), "HEAD"
+        raise gitstore.GitError(f"找不到版本 {at}")
+    raise gitstore.GitError("数据分支还没有任何提交")
 
 
-def _manifest_at(repo: Path, sha: str) -> dict:
-    raw = gitstore.show(repo, sha, "hako.toml")
+def _manifest_at(db: "DataBase", sha: str) -> dict:
+    raw = db.read_at(sha, "hako.toml")
     try:
-        return {i.id: i for i in manifest.parse(raw)} if raw else {}
+        return {i.id: i for i in manifest.parse(raw.decode())} if raw else {}
     except manifest.ManifestError:
         return {}
 
 
-def fallback_items(repo: Path, sha: str) -> list[dict]:
+def fallback_items(db: "DataBase", sha: str) -> list[dict]:
     """Snapshots from before index.json: paths from ls-tree, bytes unknown"""
-    known = _manifest_at(repo, sha)
+    known = _manifest_at(db, sha)
     rows: dict[str, dict] = {}
 
     def add(iid: str, kind: str, rel: str | None) -> None:
@@ -91,7 +91,7 @@ def fallback_items(repo: Path, sha: str) -> list[dict]:
         if rel is not None:
             row["files"].append({"path": rel, "bytes": None, "sha256": None, "text": None})
 
-    for p in gitstore.ls_tree(repo, sha):
+    for p in db.ls_files(sha):
         parts = p.split("/", 2)
         if parts[0] in ("files", "commands") and len(parts) == 3:
             add(parts[1], "dir" if parts[0] == "files" else "command", parts[2])
@@ -119,19 +119,19 @@ def summary(items: list[dict]) -> dict:
     }
 
 
-def listing(repo: Path, at: str | None) -> dict:
-    sha, label = _resolve(repo, at)
-    info = gitstore.commit_info(repo, sha) or {}
-    raw = gitstore.show(repo, sha, index.NAME)
+def listing(db: "DataBase", at: str | None) -> dict:
+    sha, label = _resolve(db, at)
+    info = gitstore.commit_info(db, sha) or {}
+    raw = db.read_at(sha, index.NAME)
     try:
         idx = json.loads(raw) if raw else None
     except ValueError:
         idx = None
-    items = idx.get("items", []) if idx else fallback_items(repo, sha)
+    items = idx.get("items", []) if idx else fallback_items(db, sha)
     return {
         "rev": label,
         "sha": sha,
-        "is_good": _good_tags(gitstore.tags_by_commit(repo).get(sha, [])),
+        "is_good": _good_tags(db.tags_by_commit(gitstore.TAG_NS).get(sha, [])),
         "date": info.get("date"),
         "subject": info.get("subject"),
         "captured_at": idx.get("captured_at") if idx else None,
@@ -143,13 +143,13 @@ def listing(repo: Path, at: str | None) -> dict:
     }
 
 
-def _locate(repo: Path, sha: str, spec: str) -> tuple[str, str]:
+def _locate(db: "DataBase", sha: str, spec: str) -> tuple[str, str]:
     """(item id, git path) for ITEM_ID/PATH"""
     iid, _, rel = spec.partition("/")
     if not iid or not rel:
         raise ValueError("--file 要写成 <条目 id>/<条目内路径>, 例如 vscode-user/settings.json")
-    raw = gitstore.show(repo, sha, index.NAME)
-    items = json.loads(raw).get("items", []) if raw else fallback_items(repo, sha)
+    raw = db.read_at(sha, index.NAME)
+    items = json.loads(raw).get("items", []) if raw else fallback_items(db, sha)
     it = next((i for i in items if i.get("id") == iid), None)
     if not it:
         raise ValueError(f"这个快照里没有条目 {iid}")
@@ -158,10 +158,10 @@ def _locate(repo: Path, sha: str, spec: str) -> tuple[str, str]:
     return iid, it.get("store", index.store_of(iid, it.get("kind", "dir"))) + rel
 
 
-def read_file(repo: Path, at: str | None, spec: str, raw: bool) -> dict:
-    sha, label = _resolve(repo, at)
-    iid, path = _locate(repo, sha, spec)
-    data = gitstore.show_bytes(repo, sha, path)
+def read_file(db: "DataBase", at: str | None, spec: str, raw: bool) -> dict:
+    sha, label = _resolve(db, at)
+    iid, path = _locate(db, sha, spec)
+    data = db.read_at(sha, path)
     if data is None:
         raise ValueError(f"快照 {sha[:8]} 里没有 {spec}")
     is_text = secrets.is_text(data)
@@ -188,8 +188,8 @@ def run(remote: config.Remote, at=None, file=None, raw=False, refresh=False) -> 
             return 0, hit
     with gitstore.session(remote.url, remote.branch) as s:
         if file:
-            return 0, read_file(s.path, at, file, raw)
-        result = listing(s.path, at)
+            return 0, read_file(s.db, at, file, raw)
+        result = listing(s.db, at)
     _save(result)
     return 0, result
 

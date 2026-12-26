@@ -5,22 +5,43 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
 from unittest import mock
 
-from hako import cli, config, gitstore
+try:
+    import hx_git_db  # noqa: F401
+except ImportError:
+    # No network for pip: a local HX-Git-DB checkout, HAKO_GITDB_SRC=<its root>
+    sys.path.insert(0, str(Path(os.environ.get("HAKO_GITDB_SRC", "")) / "src"))
+
+from hako import cli, config, gitstore  # noqa: E402
 
 IDENT = ["-c", "user.name=t", "-c", "user.email=t@localhost"]
 
 
-def git(*args: str, cwd: Path | None = None) -> str:
-    p = subprocess.run(["git", *IDENT, *args], cwd=cwd, capture_output=True, text=True)
+def git(*args: str, cwd: Path | None = None, env: dict | None = None) -> str:
+    e = {**os.environ, **(env or {})}
+    p = subprocess.run(["git", *IDENT, *args], cwd=cwd, capture_output=True, text=True, env=e)
     if p.returncode:
         raise AssertionError(f"git {args}: {p.stderr}")
     return p.stdout.strip()
+
+
+def head(repo: Path) -> str:
+    return git("rev-parse", "HEAD", cwd=repo)
+
+
+def tags(repo: Path, prefix: str) -> list[str]:
+    """Tags under prefix, newest first"""
+    return git("tag", "--list", f"{prefix}*", "--sort=-creatordate", cwd=repo).splitlines()
+
+
+def commit_of(repo: Path, rev: str) -> str:
+    return git("rev-parse", f"{rev}^{{commit}}", cwd=repo)
 
 
 class FakeSh:
@@ -108,7 +129,8 @@ class HakoCase(unittest.TestCase):
 
     def tag(self, name: str, sha: str, date: str | None = None) -> None:
         repo = self.data
-        gitstore.tag(repo, name, sha, date=date)
+        env = {"GIT_COMMITTER_DATE": date} if date else None
+        git("tag", "-a", name, "-m", name, sha, cwd=repo, env=env)
         git("push", "-q", "origin", f"refs/tags/{name}", cwd=repo)
 
     def write_files(self, files: dict[str, str]) -> None:
@@ -117,7 +139,7 @@ class HakoCase(unittest.TestCase):
             for rel, text in files.items():
                 (s.path / rel).parent.mkdir(parents=True, exist_ok=True)
                 (s.path / rel).write_text(text, encoding="utf-8")
-            gitstore.commit_all(s.path, "edit")
+            s.db.commit("edit")
 
     def leftovers(self) -> list[str]:
         return sorted(p.name for p in self.run_dir.iterdir())

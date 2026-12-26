@@ -4,9 +4,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from helpers import HakoCase
+from helpers import HakoCase, git
 
-from hako import blob, gitstore
+from hako import blob
 
 BLOB = """
 [[item]]
@@ -96,7 +96,7 @@ class Blob(HakoCase):
         self.assertEqual((new["files"], new["bytes"]), (2, len("changed") + len("two")))
         self.assertEqual(sorted(new), ["asset", "bytes", "captured_at", "files", "repo", "sha256"])
         self.assertEqual(new["repo"], "me/hx-hako-data")
-        tracked = gitstore.git(self.data, "ls-files").splitlines()
+        tracked = git("ls-files", cwd=self.data).splitlines()
         self.assertFalse([f for f in tracked if f.endswith(".tar.gz")])
 
     def test_restore_downloads_and_extracts(self):

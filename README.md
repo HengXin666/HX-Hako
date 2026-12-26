@@ -6,7 +6,7 @@
   <a href="../../actions/workflows/gui.yml"><img alt="gui" src="https://img.shields.io/badge/gui-AppImage-ff88ff?style=flat-square"></a>
   <a href="../../actions/workflows/pages.yml"><img alt="bootstrap" src="https://img.shields.io/badge/bootstrap-curl%20%7C%20bash-58c4ff?style=flat-square"></a>
   <img alt="Arch Linux" src="https://img.shields.io/badge/Arch%20Linux-KDE%20Plasma%206-1793d1?style=flat-square&logo=archlinux&logoColor=white">
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B%20%C2%B7%20%E9%9B%B6%E4%BE%9D%E8%B5%96-bc8cff?style=flat-square&logo=python&logoColor=white">
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B%20%C2%B7%20HX--Git--DB-bc8cff?style=flat-square&logo=python&logoColor=white">
   <img alt="Qt 6 / QML" src="https://img.shields.io/badge/Qt%206-QML%20%2B%20HX--UI--Qt-41cd52?style=flat-square&logo=qt&logoColor=white">
 </p>
 
@@ -106,7 +106,7 @@ curl -L <owner>.github.io/HX-Hako | bash
 
 ## 日常用法
 
-需要 Python 3.11 以上, 无第三方依赖; 在仓库根目录用 `python3 -m hako`, 或 `pip install -e .` 后用 `hako`. 除 `init` 外每个命令都支持 `--json` (格式见 [docs/cli-json.md](docs/cli-json.md), 出错时也是 `{"error", "code"}`)
+需要 Python 3.12 以上和 [HX-Git-DB](https://pypi.org/project/hx-git-db/) (`hx-git-db>=0.2`); Arch 的系统 Python 不让 `pip --user`, 在仓库根目录运行一次 `python3 -m hako setup-venv`, 它建 `~/.local/share/hako/venv` 装好依赖并写 `~/.local/bin/hako`, 之后用 `hako`. 除 `init` 外每个命令都支持 `--json` (格式见 [docs/cli-json.md](docs/cli-json.md), 出错时也是 `{"error", "code"}`)
 
 ```bash
 hako init <数据仓库地址>   # 一次: 记下数据仓库和分支, 远端没有 hako 分支就新建
@@ -138,6 +138,7 @@ hako status [--refresh]      数据仓库和分支, HEAD, 最新 good, 是否暂
 hako health                  健康启动计数, 满 3 次且超过 24 小时打 hako/good/*; 上次没正常关机就打 hako/suspect/* 并暂停抓取
 hako ack                     确认系统正常, 恢复自动抓取
 hako install-timer           安装并启用 hako-auto.timer (用户级 systemd), 删掉旧的 hako-health 和 hako-capture
+hako setup-venv              建 ~/.local/share/hako/venv 装 hx-git-db, 写 ~/.local/bin/hako (install-timer 也会做)
 ```
 
 </details>
@@ -226,7 +227,7 @@ bash bootstrap/build.sh /tmp/hako.sh      # 把 bootstrap 拼成一个脚本并�
 
 | 路径 | 作用 |
 |---|---|
-| [hako/](hako/) | 命令行 (Python, 无第三方依赖) |
+| [hako/](hako/) | 命令行 (Python, 依赖 HX-Git-DB) |
 | [gui/](gui/README.md) | Qt Quick 图形界面与 AppImage 打包 |
 | [bootstrap/](bootstrap/README.md) | Arch ISO 里的一行重装与首次登录恢复, 由 pages 工作流部署成 `<owner>.github.io/HX-Hako` |
 | [docs/design.md](docs/design.md) | 设计: 数据布局, 防循环暴毙, 密钥, 裸机一条命令 |
