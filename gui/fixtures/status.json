@@ -38,5 +38,11 @@
   "at": "2026-12-26T21:00:12+08:00",
   "result": "captured",
   "detail": "3 项有变化"
+ },
+ "cold_storage": {
+  "configured": true,
+  "base": "https://drive.example.com",
+  "root": "/",
+  "detail": ""
  }
 }

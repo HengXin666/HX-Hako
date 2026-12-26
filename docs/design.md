@@ -9,7 +9,7 @@
 - 只临时读写: 每个命令把分支 `--filter=blob:none --single-branch` 克隆进临时目录 (`$XDG_RUNTIME_DIR`, 权限 700), 写的命令提交后推送 (被别的机器抢先就 `pull --rebase` 重试 3 次, 同一处改动以本机这次为准), 结束时删掉临时目录, 出错也删. 为什么: 聚合仓库的约定是主分支不放数据, 任何时候只临时读写; 私域内容不在本机留副本, 换机器或重装时也没有一份旧克隆需要同步
 - 本机只留状态: `~/.local/state/hako/` 下的 state.json (暂停, 健康计数), 恢复进度, 以及元数据缓存 history.json (提交的 sha, 时间, 标题, 主机, 标签, 改了哪些条目; 不含文件内容). 每次会话结束刷新缓存, `status` / `history` 默认读它, 不联网 (GUI 靠它秒开), `--refresh` 才去远端
 - 健康标记: git 标签, 带 `hako/` 前缀以免和聚合仓库里别的应用冲突, 也只拉取和推送 `hako/*`. `hako/good/<日期>` 表示这份经过验证, `hako/suspect/<日期>` 表示抓取后那次启动没有正常关机
-- 大文件: 同一个远端仓库的 Release `hako-blobs`, 指针里记 `repo` (owner/name)
+- 大文件: 按条目的 `store` 分两处. `release` (默认): 同一个远端仓库的 Release `hako-blobs`, 指针里记 `repo` (owner/name); `cfdrive`: HX-CF-Drive 冷存储, 指针里记 `path` 和整包的 `tar_sha256`. 新指针都带 `store`, 没有这个字段的旧指针按 release 读
 
 数据仓库的读写全部走 HX-Git-DB (`hako/gitstore.py` 只是一层薄适配): `make_database(..., partial=True, tag_prefix="hako/", prefer_local=True)` 做临时部分克隆, 只同步 `hako/` 标签, 推送冲突时 rebase 重试, 历史读取 (`log`, `read_at`, `export`) 也用它. HX-Git-DB 是作者给 `__HX-Data__` 这类数据仓库写的库, 各个应用共用同一套临时读写和标签约定, 不再各自实现一遍. 系统 Python 不让 `pip --user`, 所以 `hako setup-venv` (`install-timer` 和首启脚本都会调用) 把它装进 `~/.local/share/hako/venv`
 
@@ -41,9 +41,21 @@ HX-Hako 公开, GitHub Pages 把 `bootstrap/install.sh` 当首页发布 (部署�
 
 `required = true` 的条目先恢复, 单独报告: 微信输入法 (wxv-ime + np-imed 内核与 BuildIn 数据, 用户词库), ROG, VS Code (设置, 插件, 自制 vsix), 火狐 (偏好, 容器, 搜索, 扩展; 不含密码和 cookie)
 
-## 大文件
+## 大文件与冷存储
 
-kind = blob: 打包后按内容算 sha256, 变了才传到数据仓库的 Release `hako-blobs`, git 里只存指针. 用于输入法内核数据 (220 MB) 和火狐扩展
+数据分三层, 按 "丢了能不能再拿回来" 分:
+
+| 层 | 放什么 | 例子 |
+|---|---|---|
+| git 分支 `hako` | 文本配置, 指针, index.json | VS Code 设置, KDE 配置 |
+| GitHub Release `hako-blobs` (`store = "release"`, 默认) | 重要的大文件, 别处拿不回来 | np-imed 内核与 BuildIn (220 MB, 输入法离不开它), 自制 vsix |
+| HX-CF-Drive (`store = "cfdrive"`) | 大而能重新获取的东西 | 火狐扩展 (AMO 上能重下), 可选的壁纸 |
+
+kind = blob: 打包后按内容算 sha256 (只看路径和内容, 不看 tar 字节和 mtime), 变了或换了 store 才上传, git 里只存指针 `blobs/<id>.json`. 恢复按指针里的 `store` 取回, 和清单现在写什么无关, 所以改 store 不影响旧快照
+
+HX-CF-Drive 是基于 Cloudflare Worker + Telegram 的网盘. `hako/cfdrive.py` 只用标准库 (urllib): 先带 sha256 调 `POST /api/v1/uploads` 试秒传; 不中且 ≤ 19 MiB 时 `POST /api/v1/upload` 一次传完, 更大的按服务端给的 chunkSize 逐片 `PUT /uploads/chunk` 收回执, 多于 256 片时每满一组 256 片 fold 一次, 最后 commit; 下载用 Range 循环续拉 (单次响应有上限, 断线也从已写的字节接着要), 有 `tar_sha256` 就校验. 429 / 503 按 `Retry-After` 等待后重试, 最多 6 次, 单次最多等 60 秒. 文件放在令牌根下的 `<root>/<主机名>/<条目>/<包名>`. 带自定义 User-Agent (CF 会质询默认 UA)
+
+凭据: 环境变量 `HXD_BASE` / `HXD_TOKEN` (可选 `HXD_ROOT`), 否则 `~/.config/hako/cfdrive.json` `{"base", "token", "root"}`. 文件必须是 600, 组或其他用户可读就拒绝使用并警告. 令牌只进请求头, 不进日志, 报错和 `repr`. 没配置时 cfdrive 条目跳过并警告 ("冷存储未配置"), 保留旧指针, 其余条目照常抓取提交; `hako status` 显示配置状态, `hako doctor` 配了才查 "冷存储可达"
 
 ## 每天自动备份与自检
 

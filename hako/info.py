@@ -5,7 +5,7 @@ Both read the metadata cache; --refresh opens a read session first to update it
 
 from datetime import datetime
 
-from . import cache, config, gitstore, health, sh, state
+from . import cache, config, gitstore, health, sh, state, stores
 
 
 def _local(iso: str) -> str:
@@ -51,6 +51,7 @@ def status(remote: config.Remote) -> dict:
         "tracked": tracked,
         "timers": {"auto": timer_enabled()},
         "last_auto": st.get("last_auto") or None,
+        "cold_storage": stores.status(),
     }
 
 
@@ -66,6 +67,7 @@ def format_status(s: dict) -> str:
         f"自动抓取: {'已暂停, ' + s['paused_reason'] if s['paused'] else '正常'}",
         f"每日定时器 hako-auto.timer: {'已启用' if s['timers']['auto'] else '未启用'}",
         f"上次自动运行: {last_text}",
+        f"冷存储 HX-CF-Drive: {_cold(s.get('cold_storage'))}",
     ]
     for t in s["tracked"]:
         lines.append(
@@ -73,6 +75,12 @@ def format_status(s: dict) -> str:
             f"健康启动 {t['healthy_boots']}/{t['needed_boots']}, 最早 {t['good_after']} 可成为 good"
         )
     return "\n".join(lines)
+
+
+def _cold(c: dict | None) -> str:
+    if not c:
+        return "未知"
+    return f"{c['base']} 下的 {c['root']}" if c["configured"] else c["detail"]
 
 
 def history(remote: config.Remote, n: int = 30) -> list[dict]:

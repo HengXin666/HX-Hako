@@ -69,6 +69,10 @@ def _blob(data: Path, rep: dict, members: dict, old: dict) -> tuple[dict | None,
     if not ptr:
         return None, []
     head = {k: ptr.get(k) for k in ("asset", "sha256", "bytes", "files")}
+    # added later: which blob store holds it, and its HX-CF-Drive path
+    head["store"] = ptr.get("store") or "release"
+    if ptr.get("path"):
+        head["path"] = ptr["path"]
     if rep["id"] in members:
         files = [
             {"path": a, "bytes": n, "sha256": None, "text": False} for a, n in members[rep["id"]]

@@ -94,7 +94,9 @@ class Blob(HakoCase):
         self.assertEqual(new["asset"], f"big-{new['sha256'][:12]}.tar.gz")
         self.assertEqual(self.uploads[-1], new["asset"])
         self.assertEqual((new["files"], new["bytes"]), (2, len("changed") + len("two")))
-        self.assertEqual(sorted(new), ["asset", "bytes", "captured_at", "files", "repo", "sha256"])
+        self.assertEqual(
+            sorted(new), ["asset", "bytes", "captured_at", "files", "repo", "sha256", "store"]
+        )
         self.assertEqual(new["repo"], "me/hx-hako-data")
         tracked = git("ls-files", cwd=self.data).splitlines()
         self.assertFalse([f for f in tracked if f.endswith(".tar.gz")])

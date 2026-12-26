@@ -13,7 +13,7 @@ from datetime import datetime
 from functools import cached_property
 from pathlib import Path
 
-from . import health, sh
+from . import cfdrive, health, sh
 
 LEVELS = ("ok", "warn", "fail")
 Verdict = tuple[str, str, str]
@@ -277,6 +277,22 @@ def check_gpu_driver(s: Sys) -> Verdict:
     return "ok", detail, ""
 
 
+def check_cfdrive(s: Sys) -> Verdict:
+    """Cold storage reachable; never fail, an unreachable drive must not stop the backup"""
+    conf, warn = cfdrive.load()
+    if not conf:
+        if warn == cfdrive.NOT_CONFIGURED:
+            return "skip", warn, ""
+        return "warn", warn, "见 README 的 数据放在哪 一节"
+    try:
+        scopes = cfdrive.me(conf).get("scopes") or []
+    except cfdrive.CfError as e:
+        return "warn", f"{conf.base} 连不上: {e}", "检查网络, HX-CF-Drive 地址和令牌是否过期"
+    if "write" not in scopes:
+        return "warn", f"令牌权限只有 {','.join(scopes) or '无'}", "换一个带 read,write 的受限令牌"
+    return "ok", f"{conf.base} 可达, 令牌权限 {','.join(scopes)}", ""
+
+
 CHECKS: list[tuple[str, str, Callable[[Sys], Verdict]]] = [
     ("kernel", "正在运行的内核和已安装的一致", check_kernel),
     ("linux-headers", "内核头文件和内核版本一致", check_headers),
@@ -292,6 +308,7 @@ CHECKS: list[tuple[str, str, Callable[[Sys], Verdict]]] = [
     ("pacman-deps", "软件包依赖完整", check_pacman_deps),
     ("pacman-lock", "没有残留的 pacman 锁", check_pacman_lock),
     ("gpu-driver", "显卡有驱动在用", check_gpu_driver),
+    ("cfdrive", "冷存储可达", check_cfdrive),
 ]
 
 

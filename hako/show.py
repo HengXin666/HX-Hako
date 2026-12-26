@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 KEEP = 5
 TEXT_CAP = 256 * 1024
-BLOB_MSG = "这个文件在大文件包里 (Release 资产), 不在 git 中, 不能直接查看"
+BLOB_MSG = "这个文件在大文件包里 (Release 资产或 HX-CF-Drive), 不在 git 中, 不能直接查看"
 
 
 def cache_path(sha: str) -> Path:

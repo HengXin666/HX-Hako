@@ -97,7 +97,8 @@
     "asset": "vsix-3fa1c09e2b7d.tar.gz",
     "sha256": "3fa1c09e2b7d0000000000000000000000000000000000000000000000000000",
     "bytes": 2063446,
-    "files": 2
+    "files": 2,
+    "store": "release"
    },
    "secret_skipped": [],
    "skipped": []
@@ -258,7 +259,8 @@
     "asset": "np-imed-kernel-9c02ab17e4f3.tar.gz",
     "sha256": "9c02ab17e4f30000000000000000000000000000000000000000000000000000",
     "bytes": 219317536,
-    "files": 3
+    "files": 3,
+    "store": "release"
    },
    "secret_skipped": [],
    "skipped": []

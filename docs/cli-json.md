@@ -22,6 +22,7 @@
 - `cache_at` (新增): 本地元数据缓存的刷新时间, 没有缓存时为 null
 - `head` 和 `newest_good` 来自缓存, 默认不联网; `--refresh` 先从远端刷新缓存再输出
 - 标签名带 `hako/` 前缀 (`hako/good/...`, `hako/suspect/...`)
+- `cold_storage` (新增): 冷存储 HX-CF-Drive 的配置 `{"configured", "base", "root", "detail"}`, 只读本机配置, 不联网, 从不含令牌. 没配置时 `configured` 为 false, `base` 和 `root` 为 null, `detail` 是 "冷存储未配置" 或配置文件权限不对之类的原因
 
 ## hako history --json [-n 30] [--refresh]
 
@@ -41,6 +42,8 @@
 ```
 
 `level` 取 ok / warn / fail / skip; 顶层 `level` 是各项最差的那个 (skip 不算)
+
+- `id` 为 `cfdrive` 的一项 (新增) "冷存储可达": 没配置时 skip; 配了就 `GET /api/v1/me`, 连不上或令牌没有 write 时 warn, 从不 fail (冷存储挂了不该拦住当天的备份)
 
 ## hako capture --json [--dry-run] [--only M]
 
@@ -83,7 +86,8 @@
 
 - `kind` 取 manifest 的 kind, 另有 `packages` (pacman 清单) 和 `meta` (条目 id 为 `_meta`: hako.toml, apps.txt, meta.json); `summary` 不算 `_meta`
 - `store`: 条目文件在树里的前缀, 文件的树路径是 `store + path`
-- `blob` 条目: `blob` 为 `{"asset", "sha256", "bytes", "files"}`, `files` 是包里的成员 (`sha256` 为 null, `text` 为 false), 内容在 Release 里, 不能 `--file`
+- `blob` 条目: `blob` 为 `{"asset", "sha256", "bytes", "files"}`, `files` 是包里的成员 (`sha256` 为 null, `text` 为 false), 内容在 Release 或冷存储里, 不能 `--file`
+- `blob.store` (新增): 大文件放在哪, `release` (数据仓库的 GitHub Release) 或 `cfdrive` (HX-CF-Drive); 旧的 index.json 没有这个字段, 按 `release` 读. `blob.path` (新增, 只有 `cfdrive` 有): 文件在 HX-CF-Drive 里的路径 (相对令牌根), 如 `/rog/firefox-extensions/firefox-extensions-3fa1c09e2b7d.tar.gz`. 条目上的 `store` 是树前缀, 和 `blob.store` 不是一回事
 - `secret_skipped`: 疑似密钥, 没写进快照的文件 (`<路径>: <模式>`)
 - `has_index` 为 false: 快照早于 index.json, `files` 只有路径, 各处 `bytes`, `sha256`, `text` 为 null
 - `cached`: 来自本机缓存 `~/.local/state/hako/index-<sha>.json` (留最近 5 份); 有历史缓存时不联网, `--refresh` 强制读远端

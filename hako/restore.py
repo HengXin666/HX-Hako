@@ -25,6 +25,7 @@ from . import (
     sh,
     software,
     state,
+    stores,
 )
 from .manifest import Item
 
@@ -163,15 +164,10 @@ def restore_blob(item: Item, ctx: Ctx) -> Result:
     ptr = blob.read_pointer(ctx.tree, item.id)
     if not ptr:
         return "skip", "快照里没有这一项"
-    # Pointers name the repo they were uploaded to; older ones fall back to the data remote
-    repo = ptr.get("repo") or ctx.blob_repo
-    if not repo:
-        return "warn", "数据仓库没有 GitHub 远端, 下载不了大文件; 重跑会再试"
     dest = blob.target(item, ctx.home)
     with tempfile.TemporaryDirectory(prefix="hako-blob-") as tmp:
-        err = gh.download(repo, ptr["asset"], Path(tmp))
-        archive = Path(tmp) / ptr["asset"]
-        if err or not archive.is_file():
+        archive, err = stores.fetch(ptr, Path(tmp), ctx.blob_repo)
+        if err or archive is None:
             return "warn", f"下载 {ptr['asset']} 失败, 重跑会再试: {err or '没有文件'}"
         staging = Path(tmp) / "x"
         blob.extract(archive, staging)
@@ -188,7 +184,8 @@ def describe_blob(item: Item, ctx: Ctx) -> str:
     if not ptr:
         return "快照里没有这一项"
     dest = blob.target(item, ctx.home).relative_to(ctx.home)
-    return f"下载 {ptr['asset']} ({ptr.get('files', 0)} 个文件), 解压到 ~/{dest}"
+    src = stores.LABELS[stores.of(ptr)]
+    return f"从 {src} 下载 {ptr['asset']} ({ptr.get('files', 0)} 个文件), 解压到 ~/{dest}"
 
 
 RESTORERS: dict[str, Callable[[Item, Ctx], Result]] = {

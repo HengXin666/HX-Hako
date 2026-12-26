@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import blob, config, gh, gitstore, health, index, manifest, secrets, sh, state
+from . import blob, config, gh, gitstore, health, index, manifest, secrets, sh, state, stores
 from .manifest import Item
 
 if TYPE_CHECKING:
@@ -188,27 +188,28 @@ def capture_blob(item: Item, ctx: Ctx, rep: Report) -> None:
     rep.files, rep.bytes = len(kept), total
     ctx.blob_members[item.id] = [(arc, path.stat().st_size) for arc, path in kept]
     old = blob.read_pointer(ctx.data, item.id)
-    rep.changed = not old or old.get("sha256") != sha
-    if ctx.dry or not rep.changed:
-        return
-    repo = ctx.blob_repo
-    if not repo or not sh.which("gh"):
+    # moving an item to another store uploads it again even when the content is the same
+    rep.changed = not old or old.get("sha256") != sha or stores.of(old) != item.store
+    why = stores.unavailable(item.store, ctx.blob_repo) if rep.changed else None
+    if why:
         rep.changed = False
-        rep.warnings.append(f"{item.id}: 没有 GitHub 远端或 gh, 大文件没上传, 保留旧的指针")
+        where = stores.LABELS[item.store]
+        rep.warnings.append(f"{item.id}: {why}, 大文件没上传到 {where}, 保留旧的指针")
+        return
+    if ctx.dry or not rep.changed:
         return
     asset = blob.asset_name(item.id, sha)
     with tempfile.TemporaryDirectory(prefix="hako-blob-") as tmp:
         out = Path(tmp) / asset
         blob.build_tar(kept, out)
-        err = gh.upload(repo, out)
+        where, err = stores.put(item.store, item.id, out, ctx.blob_repo)
     if err:
         rep.changed = False
         rep.warnings.append(f"{item.id}: 上传失败, 保留旧的指针: {err}")
         return
     now = datetime.now(UTC).replace(microsecond=0).isoformat()
     ptr = {"sha256": sha, "bytes": total, "asset": asset, "files": len(kept), "captured_at": now}
-    ptr["repo"] = repo
-    blob.write_pointer(ctx.data, item.id, ptr)
+    blob.write_pointer(ctx.data, item.id, {**ptr, **where})
 
 
 def _collect_bytes(item: Item, rep: Report, name: str, data: bytes) -> dict[str, bytes]:

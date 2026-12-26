@@ -9,6 +9,8 @@ from pathlib import Path, PurePosixPath
 
 MODULES = ("vscode", "ime", "rog", "firefox", "agents", "desktop", "shell", "packages", "apps")
 KINDS = ("file", "dir", "command", "links", "blob")
+# Where a blob goes: the data repo's GitHub Release, or HX-CF-Drive for re-obtainable big stuff
+STORES = ("release", "cfdrive")
 TEMPLATES = Path(__file__).parent / "templates"
 DEFAULT_MANIFEST = TEMPLATES / "hako.toml"
 
@@ -54,6 +56,7 @@ _KEYS = {
     "required",
     "dest",
     "members",
+    "store",
 }
 
 
@@ -78,6 +81,7 @@ class Item:
     required: bool = False
     dest: str = ""
     members: tuple[tuple[str, str], ...] = ()
+    store: str = "release"
 
     def on_host(self, host: str) -> bool:
         return not self.hosts or host in self.hosts
@@ -131,6 +135,11 @@ def parse_item(raw: dict, where: str) -> Item:
             raise ManifestError(f"{where}: output 只能是文件名")
     elif kind != "blob" and restore:
         raise ManifestError(f"{where}: restore 只用于 command 和 blob")
+    store = raw.get("store", "release")
+    if store not in STORES:
+        raise ManifestError(f"{where}: store 必须是 {', '.join(STORES)} 之一")
+    if "store" in raw and kind != "blob":
+        raise ManifestError(f"{where}: store 只用于 blob")
     return Item(
         id=iid,
         module=module,
@@ -147,6 +156,7 @@ def parse_item(raw: dict, where: str) -> Item:
         required=required,
         dest=dest,
         members=members,
+        store=store,
     )
 
 

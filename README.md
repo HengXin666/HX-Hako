@@ -151,6 +151,31 @@ hako setup-venv              建 ~/.local/share/hako/venv 装 hx-git-db, 写 ~/.
 - 本机只留状态: `~/.local/state/hako/` 下的暂停与健康计数, 恢复进度, 和只含提交元数据的 `history.json`
 - 健康标记是 git 标签 `hako/good/<日期>` 与 `hako/suspect/<日期>`, 只拉取和推送 `hako/*`
 
+三层存放, 按丢了能不能再拿回来分:
+
+| 层 | 放什么 |
+|---|---|
+| git 分支 `hako` | 文本配置, 大文件指针, index.json |
+| GitHub Release `hako-blobs` (`store = "release"`, 默认) | 重要的大文件: np-imed 内核与 BuildIn, 自制 vsix |
+| HX-CF-Drive 冷存储 (`store = "cfdrive"`) | 大而能重新获取的: 火狐扩展 (AMO 能重下), 可选的壁纸 |
+
+#### 配置冷存储 (HX-CF-Drive)
+
+1. 在 HX-CF-Drive 后台的令牌页新建一个受限令牌: 权限 `read,write`, 根目录 `/hako` (令牌只能看到这个目录), 不要用管理员令牌. 也可以用接口 `POST /api/v1/admin/tokens {"name":"hako","scopes":["read","write"],"rootPath":"/hako"}`
+2. 写配置并收紧权限, 然后自检:
+
+```bash
+mkdir -p ~/.config/hako
+install -m 600 /dev/null ~/.config/hako/cfdrive.json
+printf '%s\n' '{"base": "https://drive.example.com", "token": "hxd_...", "root": "/"}' \
+  > ~/.config/hako/cfdrive.json
+hako doctor     # "冷存储可达" 一项应为 ok
+```
+
+- `root` 是令牌根下的目录, 默认 `/`; 文件放在 `<root>/<主机名>/<条目>/<包名>`, 用上面的令牌就是网盘里的 `/hako/<主机名>/...`
+- 文件不是 600 (组或其他用户可读) 时拒绝使用并警告; 也可用环境变量 `HXD_BASE` / `HXD_TOKEN` 代替文件
+- 没配置时 `store = "cfdrive"` 的条目跳过并警告 ("冷存储未配置"), 其余照常备份, `hako status` 也会显示; 恢复时同样跳过这些条目, 配好后重跑 `hako restore` 会补上
+
 ## 自动备份
 
 `hako install-timer` 之后不用再手动备份. `hako-auto.timer` 在两个时机触发 `hako auto`:
@@ -174,6 +199,7 @@ hako setup-venv              建 ~/.local/share/hako/venv 装 hx-git-db, 写 ~/.
 | 磁盘 | `/` 和 `/home` 剩余空间 (低于 10% warn, 低于 5% fail) |
 | pacman | `pacman -Dk` 依赖检查, 残留的数据库锁 |
 | 显卡 | `lspci -k` 里有显卡没有驱动在用 |
+| 冷存储 (配了才查) | HX-CF-Drive 能连上且令牌有 write; 只给 warn, 不拦备份 |
 
 ## 备份了什么
 
@@ -184,13 +210,13 @@ hako setup-venv              建 ~/.local/share/hako/venv 装 hx-git-db, 写 ~/.
 - 输入法 (`ime`): wxv-ime 配置, fcitx5, np-imed 用户词库和启动脚本, np-imed 内核与 BuildIn (blob); 恢复时没有 `~/wxv-ime` 就用 gh 克隆当前 gh 账号的 wxv-ime 仓库并运行 `./install.sh`, 最后把 np-imed-live.sh 改成直接运行恢复出来的内核
 - ROG (`rog`): `~/.config/rog`; asusctl 等包写在 `packages/required.<主机名>.txt`
 - VS Code (`vscode`): Code, Code - OSS, VSCodium 哪个目录在就用哪个, 命令也自动选 code / code-oss / codium; 自制插件放进 `~/.local/share/hako/vsix/`, 恢复时先装这些 .vsix 再按清单装商店插件
-- Firefox (`firefox`): profiles.ini 和 `*.default-release` 里的设置, 扩展走 blob; 从不备份 logins.json, key4.db, cookies, 历史和缓存; 恢复保持原来的配置目录名
+- Firefox (`firefox`): profiles.ini 和 `*.default-release` 里的设置, 扩展走 blob (放冷存储); 从不备份 logins.json, key4.db, cookies, 历史和缓存; 恢复保持原来的配置目录名
 
 其余体验层 (Agent 全局提示词与 skill, KDE 主题字体面板, Konsole, shell 配置, 软件清单) 见 [docs/inventory.md](docs/inventory.md). 抓取时每个文本文件都做密钥扫描 (API key, token, password 字段, 私钥头), 命中的文件不写入并列出
 
 ### 大文件 (blob)
 
-`kind = "blob"` 的条目打成 tar.gz 上传到数据仓库 GitHub 远端的 `hako-blobs` Release, git 里只存指针 `blobs/<id>.json` (记着上传到哪个仓库 `repo`). 内容哈希没变就不上传; 没有 gh 或远端时保留旧指针并给出警告. 恢复时用 `gh release download` 从指针里的仓库取回, 旧指针没有 `repo` 就用当前远端
+`kind = "blob"` 的条目打成 tar.gz 上传, git 里只存指针 `blobs/<id>.json`. 默认 (`store = "release"`) 传到数据仓库 GitHub 远端的 `hako-blobs` Release, 指针记着仓库 `repo`; `store = "cfdrive"` 传到 HX-CF-Drive 冷存储, 指针记着网盘路径 `path` (见 [数据放在哪](#数据放在哪)). 内容哈希没变就不上传; 存不了时 (没有 gh 或远端, 冷存储未配置) 保留旧指针并给出警告. 恢复按指针里的 `store` 取回: Release 用 `gh release download` (旧指针没有 `repo` 就用当前远端), 冷存储用 Range 续传下载并校验 sha256
 
 ### 手工维护的文件
 

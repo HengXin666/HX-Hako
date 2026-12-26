@@ -103,7 +103,7 @@ class HakoCase(unittest.TestCase):
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
-        for key in ("HAKO_DATA", "HAKO_REMOTE", "HAKO_BRANCH"):
+        for key in ("HAKO_DATA", "HAKO_REMOTE", "HAKO_BRANCH", "HXD_BASE", "HXD_TOKEN", "HXD_ROOT"):
             os.environ.pop(key, None)
         # The aggregate repo: main holds only a README, apps live on their own branches
         git("init", "-q", "--bare", "-b", "main", str(self.remote))

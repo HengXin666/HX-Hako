@@ -1,5 +1,7 @@
 # Hako manifest: what to back up. src is relative to $HOME; anything outside $HOME is rejected
 # Global excludes (caches, sessions, credentials, *.bak*, kwinoutputconfig.json) always apply
+# Blobs: store = "release" (default, the data repo's GitHub Release, for what can't be lost) or
+# store = "cfdrive" (HX-CF-Drive cold storage, for big re-obtainable stuff; ~/.config/hako/cfdrive.json)
 
 # VS Code (required). src_any: the first of Code, Code - OSS, VSCodium that exists wins;
 # {code} is whichever of code, code-oss, codium is installed
@@ -70,7 +72,8 @@ include = ["user_dict.tsv", "np-imed-live.sh"]
 required = true
 
 # The np-imed kernel, its 220 MB BuildIn data and the np-imed.sh runner, gathered from the
-# dev checkout and restored side by side into ~/.local/share/np-imed
+# dev checkout and restored side by side into ~/.local/share/np-imed. Stays on the GitHub
+# Release: the IME can't work without it and it can't be downloaded anywhere else
 [[item]]
 id = "np-imed-kernel"
 module = "ime"
@@ -112,10 +115,12 @@ exclude = [
 ]
 required = true
 
+# Re-downloadable from AMO, so it goes to cold storage
 [[item]]
 id = "firefox-extensions"
 module = "firefox"
 kind = "blob"
+store = "cfdrive"
 src_any = [".config/mozilla/firefox", ".mozilla/firefox"]
 include = ["*.default-release/extensions/**"]
 required = true
@@ -201,3 +206,12 @@ module = "shell"
 kind = "dir"
 src = "."
 include = [".zshrc", ".gitconfig", ".bashrc"]
+
+# Wallpapers (optional, off): uncomment to keep them in cold storage; point src at the folder
+# your KDE wallpaper settings use if it is not ~/Pictures/Wallpapers
+# [[item]]
+# id = "wallpapers"
+# module = "desktop"
+# kind = "blob"
+# store = "cfdrive"
+# src = "Pictures/Wallpapers"
