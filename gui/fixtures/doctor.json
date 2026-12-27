@@ -1,0 +1,62 @@
+{
+ "level": "warn",
+ "checked_at": "2026-12-26T21:05:40+08:00",
+ "checks": [
+  {
+   "id": "nvidia-module",
+   "title": "NVIDIA 内核模块与用户态版本一致",
+   "level": "ok",
+   "detail": "nvidia 570.86 已加载, nvidia-utils 570.86",
+   "fix": ""
+  },
+  {
+   "id": "journal-errors",
+   "title": "上次启动的错误日志",
+   "level": "warn",
+   "detail": "上次启动有 27 条错误日志, 多数来自 kwin_wayland (19 条) 和 bluetoothd (6 条)",
+   "fix": "运行 journalctl -b -1 -p err 查看; 与备份前相比没有新的出错模块就可以忽略"
+  },
+  {
+   "id": "plasmashell",
+   "title": "plasmashell 登录后保持运行",
+   "level": "ok",
+   "detail": "已运行 2 小时 14 分",
+   "fix": ""
+  },
+  {
+   "id": "clean-shutdown",
+   "title": "上次正常关机",
+   "level": "ok",
+   "detail": "上次启动以 Journal stopped 结束",
+   "fix": ""
+  },
+  {
+   "id": "disk-space",
+   "title": "家目录剩余空间",
+   "level": "ok",
+   "detail": "/home 剩余 212 GB (41%)",
+   "fix": ""
+  },
+  {
+   "id": "data-remote",
+   "title": "数据仓库可以推送",
+   "level": "ok",
+   "detail": "git push 到 origin 正常",
+   "fix": ""
+  },
+  {
+   "id": "timer",
+   "title": "自动备份定时器",
+   "level": "ok",
+   "detail": "hako-auto.timer 已启用, 下次 22:00",
+   "fix": ""
+  },
+  {
+   "id": "snapper",
+   "title": "系统快照 (snapper)",
+   "level": "skip",
+   "detail": "未安装 snapper, 跳过",
+   "fix": ""
+  }
+ ]
+}

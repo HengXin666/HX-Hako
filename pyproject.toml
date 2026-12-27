@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hx-hako"
+version = "0.2.0"
+description = "Back up and restore the dev and desktop experience layer on Arch Linux"
+requires-python = ">=3.12"
+dependencies = ["hx-git-db>=0.2"]
+
+[project.scripts]
+hako = "hako.cli:main"
+
+[tool.setuptools]
+packages = ["hako"]
+
+[tool.setuptools.package-data]
+hako = ["templates/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

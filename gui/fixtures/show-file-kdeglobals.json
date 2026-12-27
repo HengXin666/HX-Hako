@@ -1,0 +1,10 @@
+{
+ "rev": "hako/good/20261223-2100-5b81d04",
+ "sha": "5b81d04",
+ "item": "kde-look",
+ "path": "kde-look/kdeglobals",
+ "bytes": 353,
+ "text": "[General]\nColorScheme=BreezeDark\nfixed=Maple Mono NF CN,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\nfont=Noto Sans CJK SC,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n\n[Icons]\nTheme=Papirus-Dark\n\n[KDE]\nAnimationDurationFactor=0.5\nLookAndFeelPackage=org.kde.breezedark.desktop\nSingleClick=false\nwidgetStyle=Breeze\n\n[WM]\nactiveBackground=39,44,49\nactiveForeground=252,252,252\n",
+ "truncated": false,
+ "binary": false
+}

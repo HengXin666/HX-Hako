@@ -1,0 +1,5 @@
+# What a read-only mount of each Linux partition would show (dry-run fixture).
+/dev/nvme1n1p4 os arch
+/dev/nvme1n1p4 hostname hx-rog
+/dev/nvme1n1p4 fstab-home UUID=5f1e0c2a-7b7d-4c55-9a3e-0a1b2c3d4e5f|rw,relatime
+/dev/nvme1n1p3 home-users hx

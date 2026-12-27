@@ -1,0 +1,48 @@
+{
+ "data_dir": null,
+ "remote": "https://github.com/hx/__HX-Data__.git",
+ "branch": "hako",
+ "cache_at": "Sat 2026-12-26 9:00 PM (UTC+08:00)",
+ "head": {
+  "sha": "9f3c2e1",
+  "date": "2026-12-26T21:00:12+08:00",
+  "subject": "capture rog 2026-12-26T21:00+08:00"
+ },
+ "newest_good": {
+  "tag": "hako/good/20261223-2100-5b81d04",
+  "sha": "5b81d04",
+  "date": "2026-12-23T21:00:05+08:00"
+ },
+ "paused": false,
+ "paused_reason": "",
+ "tracked": [
+  {
+   "sha": "c47a9e0",
+   "captured_at": "2026-12-25T21:00:09+08:00",
+   "healthy_boots": 2,
+   "needed_boots": 3,
+   "good_after": "2026-12-27T09:00:00+08:00"
+  },
+  {
+   "sha": "9f3c2e1",
+   "captured_at": "2026-12-26T21:00:12+08:00",
+   "healthy_boots": 0,
+   "needed_boots": 3,
+   "good_after": "2026-12-28T21:00:12+08:00"
+  }
+ ],
+ "timers": {
+  "auto": true
+ },
+ "last_auto": {
+  "at": "2026-12-26T21:00:12+08:00",
+  "result": "captured",
+  "detail": "3 项有变化"
+ },
+ "cold_storage": {
+  "configured": true,
+  "base": "https://drive.example.com",
+  "root": "/",
+  "detail": ""
+ }
+}

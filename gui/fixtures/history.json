@@ -1,0 +1,108 @@
+[
+ {
+  "sha": "9f3c2e1",
+  "date": "2026-12-26T21:00:12+08:00",
+  "subject": "capture rog 2026-12-26T21:00+08:00",
+  "host": "rog",
+  "state": "candidate",
+  "tags": [],
+  "changed": [
+   "vscode-user",
+   "kde-look",
+   "zsh-rc"
+  ]
+ },
+ {
+  "sha": "c47a9e0",
+  "date": "2026-12-25T21:00:09+08:00",
+  "subject": "capture rog 2026-12-25T21:00+08:00",
+  "host": "rog",
+  "state": "candidate",
+  "tags": [],
+  "changed": [
+   "agents-skills",
+   "vscode-extensions"
+  ]
+ },
+ {
+  "sha": "e21d7b3",
+  "date": "2026-12-24T21:00:31+08:00",
+  "subject": "capture rog 2026-12-24T21:00+08:00",
+  "host": "rog",
+  "state": "suspect",
+  "tags": [
+   "hako/suspect/20261224-2100-e21d7b3"
+  ],
+  "changed": [
+   "kde-panels",
+   "kwin-rules"
+  ]
+ },
+ {
+  "sha": "5b81d04",
+  "date": "2026-12-23T21:00:05+08:00",
+  "subject": "capture rog 2026-12-23T21:00+08:00",
+  "host": "rog",
+  "state": "good",
+  "tags": [
+   "hako/good/20261223-2100-5b81d04"
+  ],
+  "changed": [
+   "packages-pacman",
+   "vscode-user"
+  ]
+ },
+ {
+  "sha": "a8e4f62",
+  "date": "2026-12-22T21:00:07+08:00",
+  "subject": "capture rog 2026-12-22T21:00+08:00",
+  "host": "rog",
+  "state": "good",
+  "tags": [
+   "hako/good/20261222-2100-a8e4f62"
+  ],
+  "changed": [
+   "konsole-profiles"
+  ]
+ },
+ {
+  "sha": "71c0d95",
+  "date": "2026-12-21T14:30:44+08:00",
+  "subject": "capture rog 2026-12-21T14:30+08:00",
+  "host": "rog",
+  "state": "good",
+  "tags": [
+   "hako/good/20261221-1430-71c0d95"
+  ],
+  "changed": [
+   "vscode-user",
+   "agents-claude"
+  ]
+ },
+ {
+  "sha": "3d6b8a2",
+  "date": "2026-12-20T21:00:10+08:00",
+  "subject": "capture rog 2026-12-20T21:00+08:00",
+  "host": "rog",
+  "state": "plain",
+  "tags": [],
+  "changed": [
+   "packages-aur"
+  ]
+ },
+ {
+  "sha": "0b92f47",
+  "date": "2026-12-19T21:00:03+08:00",
+  "subject": "capture rog 2026-12-19T21:00+08:00",
+  "host": "rog",
+  "state": "good",
+  "tags": [
+   "hako/good/20261219-2100-0b92f47"
+  ],
+  "changed": [
+   "kde-look",
+   "fonts-user",
+   "zsh-rc"
+  ]
+ }
+]

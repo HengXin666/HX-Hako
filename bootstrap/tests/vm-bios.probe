@@ -1,0 +1,3 @@
+/dev/vda1 os arch
+/dev/vda1 hostname vm-test
+/dev/vda2 home-users hx

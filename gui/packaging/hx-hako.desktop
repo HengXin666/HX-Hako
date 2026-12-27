@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=HX-Hako
+GenericName=环境备份与恢复
+Comment=一键备份开发与桌面环境, 重装后恢复到最近一份可靠快照
+Exec=hx-hako
+Icon=hx-hako
+Terminal=false
+Categories=Utility;Qt;
+Keywords=backup;restore;dotfiles;kde;hako;
+StartupWMClass=hx-hako
+StartupNotify=true

@@ -1,0 +1,4 @@
+{
+ "error": "数据仓库不存在: /home/hx/.local/share/hako/data, 先运行 hako init",
+ "code": 2
+}

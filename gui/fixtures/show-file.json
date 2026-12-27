@@ -1,0 +1,10 @@
+{
+ "rev": "hako/good/20261223-2100-5b81d04",
+ "sha": "5b81d04",
+ "item": "vscode-user",
+ "path": "vscode-user/settings.json",
+ "bytes": 978,
+ "text": "{\n    \"editor.fontFamily\": \"'Maple Mono NF CN', monospace\",\n    \"editor.fontSize\": 15,\n    \"editor.fontLigatures\": true,\n    \"editor.renderWhitespace\": \"boundary\",\n    \"editor.minimap.enabled\": false,\n    \"editor.formatOnSave\": true,\n    \"files.autoSave\": \"onFocusChange\",\n    \"workbench.colorTheme\": \"HX Dark\",\n    \"workbench.iconTheme\": \"material-icon-theme\",\n    \"terminal.integrated.fontSize\": 14,\n    \"terminal.integrated.defaultProfile.linux\": \"zsh\",\n    \"git.autofetch\": true,\n    \"git.confirmSync\": false,\n    \"C_Cpp.intelliSenseEngine\": \"disabled\",\n    \"clangd.arguments\": [\"--header-insertion=never\", \"--clang-tidy\"],\n    \"cmake.configureOnOpen\": false,\n    \"python.analysis.typeCheckingMode\": \"standard\",\n    \"[python]\": {\n        \"editor.defaultFormatter\": \"charliermarsh.ruff\"\n    },\n    \"[cpp]\": {\n        \"editor.defaultFormatter\": \"llvm-vs-code-extensions.vscode-clangd\"\n    },\n    \"github.copilot.enable\": {\n        \"*\": true,\n        \"markdown\": false\n    }\n}\n",
+ "truncated": false,
+ "binary": false
+}

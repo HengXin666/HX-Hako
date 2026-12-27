@@ -1,0 +1,54 @@
+{
+ "rev": "hako/good/20261223-2100-5b81d04",
+ "sha": "5b81d04",
+ "steps": [
+  {
+   "id": "packages",
+   "module": "packages",
+   "action": "安装 72 个包 (pacman 64, AUR 8)",
+   "required": true
+  },
+  {
+   "id": "apps",
+   "module": "apps",
+   "action": "安装 5 个 Flatpak 应用",
+   "required": false
+  },
+  {
+   "id": "item:vscode-user",
+   "module": "vscode",
+   "action": "写入 8 个文件, 替换 2 个",
+   "required": true
+  },
+  {
+   "id": "item:vscode-extensions",
+   "module": "vscode",
+   "action": "安装 41 个扩展",
+   "required": false
+  },
+  {
+   "id": "item:agents-skills",
+   "module": "agents",
+   "action": "写入 46 个文件",
+   "required": false
+  },
+  {
+   "id": "item:kde-look",
+   "module": "desktop",
+   "action": "写入 14 个文件, 替换 9 个",
+   "required": true
+  },
+  {
+   "id": "item:kde-panels",
+   "module": "desktop",
+   "action": "写入 2 个文件, 替换 2 个",
+   "required": false
+  },
+  {
+   "id": "item:zsh-rc",
+   "module": "shell",
+   "action": "写入 5 个文件, 替换 1 个",
+   "required": true
+  }
+ ]
+}

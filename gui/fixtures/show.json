@@ -1,0 +1,650 @@
+{
+ "rev": "hako/good/20261223-2100-5b81d04",
+ "sha": "5b81d04",
+ "is_good": true,
+ "date": "2026-12-23T21:00:12+08:00",
+ "subject": "capture rog 2026-12-23T13:00:05+00:00",
+ "captured_at": "2026-12-23T13:00:05+00:00",
+ "host": "rog",
+ "has_index": true,
+ "cached": true,
+ "summary": {
+  "items": 18,
+  "files": 58,
+  "bytes": 233677854,
+  "secret_skipped": 3
+ },
+ "items": [
+  {
+   "id": "vscode-user",
+   "module": "vscode",
+   "kind": "dir",
+   "required": true,
+   "store": "files/vscode-user/",
+   "files": [
+    {
+     "path": "settings.json",
+     "bytes": 4213,
+     "sha256": "e9e1aabe0aae56cb1eba125e053b355aaf43680cf243ee7b518e1c897e5868c1",
+     "text": true
+    },
+    {
+     "path": "keybindings.json",
+     "bytes": 1876,
+     "sha256": "9b7b0b67718c474ea5397b8b075728e43b520cbb41bb6443d89f63d4e199e6ea",
+     "text": true
+    },
+    {
+     "path": "mcp.json",
+     "bytes": 612,
+     "sha256": "65e12b385a1d8a9feb3d0baedf45aa10495c305eee52ae76067834c894c68ff4",
+     "text": true
+    },
+    {
+     "path": "snippets/cpp.json",
+     "bytes": 3320,
+     "sha256": "8b884e7899b14b6c8f391fd70dc7d2362f060ed99efece3af3fd5754224ace83",
+     "text": true
+    },
+    {
+     "path": "snippets/python.json",
+     "bytes": 1544,
+     "sha256": "e75099d5e893f9f502f004a974bafb4236565237fc3a6fe7f0bb51b199438b73",
+     "text": true
+    },
+    {
+     "path": "snippets/markdown.json",
+     "bytes": 908,
+     "sha256": "848bd16341c7d069f86470c98a27a0e2fc45d62b9ded4e292684f87464a1ad81",
+     "text": true
+    },
+    {
+     "path": "profiles/default/extensions.json",
+     "bytes": 2210,
+     "sha256": "692d40b6316f84b1839abb7ce4dcd7d94bf089f0c1258e87aca87411f23326bc",
+     "text": true
+    }
+   ],
+   "bytes": 14683,
+   "blob": null,
+   "secret_skipped": [
+    "mcp.json.bak: secret-field"
+   ],
+   "skipped": []
+  },
+  {
+   "id": "vsix",
+   "module": "vscode",
+   "kind": "blob",
+   "required": true,
+   "store": "blobs/",
+   "files": [
+    {
+     "path": "hx-theme-0.4.1.vsix",
+     "bytes": 1843302,
+     "sha256": null,
+     "text": false
+    },
+    {
+     "path": "hx-snippets-0.2.0.vsix",
+     "bytes": 220144,
+     "sha256": null,
+     "text": false
+    }
+   ],
+   "bytes": 2063446,
+   "blob": {
+    "asset": "vsix-3fa1c09e2b7d.tar.gz",
+    "sha256": "3fa1c09e2b7d0000000000000000000000000000000000000000000000000000",
+    "bytes": 2063446,
+    "files": 2,
+    "store": "release"
+   },
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "vscode-extensions",
+   "module": "vscode",
+   "kind": "command",
+   "required": true,
+   "store": "commands/vscode-extensions/",
+   "files": [
+    {
+     "path": "extensions.txt",
+     "bytes": 2186,
+     "sha256": "66c26380427de5c2937327ccc1c07e227de881ffbb4f5b9c9f1154e1bc345480",
+     "text": true
+    }
+   ],
+   "bytes": 2186,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "wxv-ime-config",
+   "module": "ime",
+   "kind": "dir",
+   "required": true,
+   "store": "files/wxv-ime-config/",
+   "files": [
+    {
+     "path": "config.json",
+     "bytes": 1422,
+     "sha256": "587cb980af76fdc7e52369fd0b9d926dff266976b6f8ac631e358fecc49ff8cf",
+     "text": true
+    },
+    {
+     "path": "phrases.txt",
+     "bytes": 8810,
+     "sha256": "f5e7a8374afb17d960cf428297ba9660140b5c235c1c5e24f925d54607af555e",
+     "text": true
+    }
+   ],
+   "bytes": 10232,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "fcitx5",
+   "module": "ime",
+   "kind": "dir",
+   "required": true,
+   "store": "files/fcitx5/",
+   "files": [
+    {
+     "path": "profile",
+     "bytes": 412,
+     "sha256": "1900eab6c028483d7126599ee6f50de0d27907b5c65fa90524580b4b0f9852b0",
+     "text": true
+    },
+    {
+     "path": "config",
+     "bytes": 1630,
+     "sha256": "b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+     "text": true
+    },
+    {
+     "path": "conf/classicui.conf",
+     "bytes": 290,
+     "sha256": "d38c7d1d79d3fc1bdd310fb1814afa6666254a26fe4e9ea8a1c2d0548ebcb401",
+     "text": true
+    },
+    {
+     "path": "conf/clipboard.conf",
+     "bytes": 88,
+     "sha256": "907bcb2168002ea5056ff2ce4fb88e0ff0cba651331eb27e0dcada5942755a7d",
+     "text": true
+    }
+   ],
+   "bytes": 2420,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "fcitx5-data",
+   "module": "ime",
+   "kind": "dir",
+   "required": true,
+   "store": "files/fcitx5-data/",
+   "files": [
+    {
+     "path": "pinyin/user.dict",
+     "bytes": 482112,
+     "sha256": "56fde4243f1552cc454aa648ffc870a4414cc6948c47f6893f7da1752eef7cf5",
+     "text": false
+    },
+    {
+     "path": "pinyin/user.history",
+     "bytes": 61408,
+     "sha256": "0ce8f67b9726e2f457435af0a8290db2e3294e46734d1ec06461e86416943671",
+     "text": false
+    }
+   ],
+   "bytes": 543520,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "im-env",
+   "module": "ime",
+   "kind": "file",
+   "required": true,
+   "store": "files/im-env/",
+   "files": [
+    {
+     "path": "im.conf",
+     "bytes": 96,
+     "sha256": "a9b46d3cb6f6e637ffbf01894265a496cdab7bd23142ebf2eb224c098b742754",
+     "text": true
+    }
+   ],
+   "bytes": 96,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "np-imed-kernel",
+   "module": "ime",
+   "kind": "blob",
+   "required": true,
+   "store": "blobs/",
+   "files": [
+    {
+     "path": "np/libnpime.so",
+     "bytes": 41203312,
+     "sha256": null,
+     "text": false
+    },
+    {
+     "path": "BuildIn/base.dict",
+     "bytes": 168903220,
+     "sha256": null,
+     "text": false
+    },
+    {
+     "path": "BuildIn/emoji.dict",
+     "bytes": 9211004,
+     "sha256": null,
+     "text": false
+    }
+   ],
+   "bytes": 219317536,
+   "blob": {
+    "asset": "np-imed-kernel-9c02ab17e4f3.tar.gz",
+    "sha256": "9c02ab17e4f30000000000000000000000000000000000000000000000000000",
+    "bytes": 219317536,
+    "files": 3,
+    "store": "release"
+   },
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "rog",
+   "module": "rog",
+   "kind": "dir",
+   "required": true,
+   "store": "files/rog/",
+   "files": [
+    {
+     "path": "rog-control-center.cfg",
+     "bytes": 712,
+     "sha256": "0520bdfddcb64909d86918b7ba37ed6832de934bb74140670d7fe44248b31779",
+     "text": true
+    },
+    {
+     "path": "fan-curves.ron",
+     "bytes": 1980,
+     "sha256": "efee943dc2b53f3affb6f188c0610320de39141209a10c75d8992bdbeee50aa4",
+     "text": true
+    },
+    {
+     "path": "aura.ron",
+     "bytes": 655,
+     "sha256": "1f11ec299df90d47f42e53fe35dce78e231712e83846a7165c7f91629c33d296",
+     "text": true
+    }
+   ],
+   "bytes": 3347,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "firefox",
+   "module": "firefox",
+   "kind": "dir",
+   "required": true,
+   "store": "files/firefox/",
+   "files": [
+    {
+     "path": "profiles.ini",
+     "bytes": 260,
+     "sha256": "ef51f969093e71610a76797d473963140627b2af06bc8d804627af67fa6da762",
+     "text": true
+    },
+    {
+     "path": "main/prefs.js",
+     "bytes": 18240,
+     "sha256": "8a70e19d68956be7bce00742b7611da30f947d9bb42d2ed9a4fd4ec24382d237",
+     "text": true
+    },
+    {
+     "path": "main/user.js",
+     "bytes": 2310,
+     "sha256": "acdc425fe2eb9b0b5d5314e0124cbb75ac4d3e157243373240202016b90e20d9",
+     "text": true
+    },
+    {
+     "path": "main/containers.json",
+     "bytes": 1190,
+     "sha256": "bcec455e54bd76f9a489e3f494701ea3bea2e9428e643ee61d5d90aab5d488d9",
+     "text": true
+    },
+    {
+     "path": "main/search.json.mozlz4",
+     "bytes": 4012,
+     "sha256": "79488a8f7270daa5b1592c16a9ce2f5d28e6746800459b2ea0faf115e4e1faf4",
+     "text": false
+    },
+    {
+     "path": "main/handlers.json",
+     "bytes": 860,
+     "sha256": "08d164af5732028d0382f3bb968c15ebbdcff10469ef85685f9372bc0ee0101b",
+     "text": true
+    }
+   ],
+   "bytes": 26872,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "codex",
+   "module": "agents",
+   "kind": "dir",
+   "required": false,
+   "store": "files/codex/",
+   "files": [
+    {
+     "path": "config.toml",
+     "bytes": 1180,
+     "sha256": "28043ff911f28a5cb5742f7638363546311225a63eabc365af5356c70d4deb77",
+     "text": true
+    },
+    {
+     "path": "AGENTS.md",
+     "bytes": 5634,
+     "sha256": "a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9",
+     "text": true
+    },
+    {
+     "path": "prompts/review.md",
+     "bytes": 2240,
+     "sha256": "55cbef4d4e9a5c39aa7b5eb70636c43c3e3c44f3661d177cbcd386db904d4b76",
+     "text": true
+    }
+   ],
+   "bytes": 9054,
+   "blob": null,
+   "secret_skipped": [
+    "config.toml.orig: sk-key"
+   ],
+   "skipped": []
+  },
+  {
+   "id": "claude",
+   "module": "agents",
+   "kind": "dir",
+   "required": false,
+   "store": "files/claude/",
+   "files": [
+    {
+     "path": "CLAUDE.md",
+     "bytes": 7420,
+     "sha256": "6ebdb617a8104a7756d0cf36578ab01103dc9f07e4dc6feb751296b9c402faf7",
+     "text": true
+    },
+    {
+     "path": "settings.json",
+     "bytes": 1312,
+     "sha256": "e9e1aabe0aae56cb1eba125e053b355aaf43680cf243ee7b518e1c897e5868c1",
+     "text": true
+    },
+    {
+     "path": "agents/reviewer.md",
+     "bytes": 1904,
+     "sha256": "bc67e2f81067f18b257081056b7b74d85a7f827557607b65e75ea1e97d28a93d",
+     "text": true
+    },
+    {
+     "path": "commands/ship.md",
+     "bytes": 1120,
+     "sha256": "86642fb0d087c7f035573cb0b3d876435babf73f0140137fa47478a2174e8c6a",
+     "text": true
+    }
+   ],
+   "bytes": 11756,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "agents-skills",
+   "module": "agents",
+   "kind": "links",
+   "required": false,
+   "store": "links/",
+   "files": [
+    {
+     "path": "agents-skills.json",
+     "bytes": 2410,
+     "sha256": "182aa0a9a01494f710bcbd2e64834dcc46f5b5d767c66c856afd6cb64b11d975",
+     "text": true
+    }
+   ],
+   "bytes": 2410,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "kde-look",
+   "module": "desktop",
+   "kind": "dir",
+   "required": false,
+   "store": "files/kde-look/",
+   "files": [
+    {
+     "path": "kdeglobals",
+     "bytes": 3112,
+     "sha256": "62cd543d4e1fa15b8cb623050a709938163f36a96f96711af4c9a123330531d2",
+     "text": true
+    },
+    {
+     "path": "kwinrc",
+     "bytes": 2870,
+     "sha256": "78d5e0778ca0c6e5fcd196250b6be553497f25d15a004cdcdd2e60d9df827ab6",
+     "text": true
+    },
+    {
+     "path": "plasmarc",
+     "bytes": 410,
+     "sha256": "782e4e9b4a704f3ee0ab99e7b581d26d2e5e1e65eab0e135d741dd3dffae68bb",
+     "text": true
+    },
+    {
+     "path": "kcminputrc",
+     "bytes": 388,
+     "sha256": "de809a6a58590f3dece56ff28cc936771823bd496b24b0b466ec18d8b628e6ed",
+     "text": true
+    },
+    {
+     "path": "plasma-org.kde.plasma.desktop-appletsrc",
+     "bytes": 14220,
+     "sha256": "2fdcef472c80411390b1a345cc055315fa82a17f11add2625eb0d80f144921c8",
+     "text": true
+    },
+    {
+     "path": "kglobalshortcutsrc",
+     "bytes": 22104,
+     "sha256": "b0f6266436ffa50b491474d9596f359007b1de425dce13889a5d8c166ffb14ea",
+     "text": true
+    },
+    {
+     "path": "breezerc",
+     "bytes": 260,
+     "sha256": "cc824dd36b21aa631ec140e056cf0f431a91ffd73eae6eb02cc374d72fb0b614",
+     "text": true
+    }
+   ],
+   "bytes": 43364,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "konsole-data",
+   "module": "desktop",
+   "kind": "dir",
+   "required": false,
+   "store": "files/konsole-data/",
+   "files": [
+    {
+     "path": "HX.profile",
+     "bytes": 612,
+     "sha256": "c3d55a0a371067649acff234888cbe62ef10cfe424377d8870e88a962bf2669f",
+     "text": true
+    },
+    {
+     "path": "HX-Dark.colorscheme",
+     "bytes": 1840,
+     "sha256": "29928f6d07b5e65f4c77f40de5ba5e4d28a8d43db42e4243a00af1e9cd545594",
+     "text": true
+    }
+   ],
+   "bytes": 2452,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "fonts",
+   "module": "desktop",
+   "kind": "dir",
+   "required": false,
+   "store": "files/fonts/",
+   "files": [
+    {
+     "path": "MapleMono-NF-CN-Regular.ttf",
+     "bytes": 5823420,
+     "sha256": "59bd0e8876691202ea07e824ec28716f05fd0b7cac5eac8c8ba643f33b4328a0",
+     "text": false
+    },
+    {
+     "path": "MapleMono-NF-CN-Bold.ttf",
+     "bytes": 5779040,
+     "sha256": "fd8024cfdde1962c5bd7c76b37b995db8281084507ac08ba7fe82422bad54faa",
+     "text": false
+    }
+   ],
+   "bytes": 11602460,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "shell",
+   "module": "shell",
+   "kind": "dir",
+   "required": false,
+   "store": "files/shell/",
+   "files": [
+    {
+     "path": ".zshrc",
+     "bytes": 6120,
+     "sha256": "4c2d312ff50ee6b26c2cb601fc96a95eceabe4b456831762e5d6caf41b900383",
+     "text": true
+    },
+    {
+     "path": ".zprofile",
+     "bytes": 410,
+     "sha256": "4caefeea97088d13035f1f95017dba8283d1e4b33a8bce65881e926f1eb91bea",
+     "text": true
+    },
+    {
+     "path": ".gitconfig",
+     "bytes": 980,
+     "sha256": "3cbe50069f7ffe4d55b4d1fe7a72fb79e9c9545af55d8326a728b98f00481bf2",
+     "text": true
+    },
+    {
+     "path": ".config/starship.toml",
+     "bytes": 2310,
+     "sha256": "68ebed2d163190037780fea359304e8787d13a383826d65258a8601e688e92a0",
+     "text": true
+    }
+   ],
+   "bytes": 9820,
+   "blob": null,
+   "secret_skipped": [
+    ".npmrc: secret-field"
+   ],
+   "skipped": []
+  },
+  {
+   "id": "packages",
+   "module": "packages",
+   "kind": "packages",
+   "required": false,
+   "store": "packages/",
+   "files": [
+    {
+     "path": "explicit.txt",
+     "bytes": 9420,
+     "sha256": "402dbc7af08f37f0a9262e2077c65686204c2490c3fd5b7706ea03bbe34c1435",
+     "text": true
+    },
+    {
+     "path": "aur.txt",
+     "bytes": 1180,
+     "sha256": "fa77f5be21af2192670e34242b655cb14be6632593386db54d59274ceedcf4df",
+     "text": true
+    },
+    {
+     "path": "required.txt",
+     "bytes": 340,
+     "sha256": "0eca2fa3f3c7d2356af48e9e4f93f98b185001e48bc9989ca7924c6f0fe2a0ee",
+     "text": true
+    },
+    {
+     "path": "wanted.txt",
+     "bytes": 1260,
+     "sha256": "ca4521486783cea6e52605236c99414266f8c4b201edaa7ad4cd6b2cb9f67ef9",
+     "text": true
+    }
+   ],
+   "bytes": 12200,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  },
+  {
+   "id": "_meta",
+   "module": "meta",
+   "kind": "meta",
+   "required": false,
+   "store": "",
+   "files": [
+    {
+     "path": "hako.toml",
+     "bytes": 9204,
+     "sha256": "8ccfd6536dcb9048d9cba70acd71dc7d72570d8ffd32d457ea6ba155c1ee9d35",
+     "text": true
+    },
+    {
+     "path": "apps.txt",
+     "bytes": 220,
+     "sha256": "e9949b3519a2b1e49ff2f0cc7360d2944d63e5ec79f2a78f299047db441c8261",
+     "text": true
+    },
+    {
+     "path": "meta.json",
+     "bytes": 180,
+     "sha256": "61e02d96a75c79ab075606e62395cfebf1fc27a12f685dbd6acf7c9b108bb377",
+     "text": true
+    }
+   ],
+   "bytes": 9604,
+   "blob": null,
+   "secret_skipped": [],
+   "skipped": []
+  }
+ ]
+}

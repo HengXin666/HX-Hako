@@ -1,0 +1,172 @@
+{
+ "dry_run": true,
+ "commit": null,
+ "items": [
+  {
+   "id": "vscode-user",
+   "module": "vscode",
+   "files": 8,
+   "bytes": 15401,
+   "secrets": [
+    "settings.json: github.copilot.advanced.authToken"
+   ],
+   "skipped": [],
+   "changed": true
+  },
+  {
+   "id": "vscode-extensions",
+   "module": "vscode",
+   "files": 1,
+   "bytes": 6210,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "vscode-snippets",
+   "module": "vscode",
+   "files": 5,
+   "bytes": 9876,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "agents-skills",
+   "module": "agents",
+   "files": 46,
+   "bytes": 388240,
+   "secrets": [],
+   "skipped": [],
+   "changed": true
+  },
+  {
+   "id": "agents-claude",
+   "module": "agents",
+   "files": 6,
+   "bytes": 52113,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "agents-codex",
+   "module": "agents",
+   "files": 3,
+   "bytes": 8840,
+   "secrets": [],
+   "skipped": [
+    "auth.json"
+   ],
+   "changed": false
+  },
+  {
+   "id": "kde-look",
+   "module": "desktop",
+   "files": 14,
+   "bytes": 96344,
+   "secrets": [],
+   "skipped": [],
+   "changed": true
+  },
+  {
+   "id": "kde-panels",
+   "module": "desktop",
+   "files": 2,
+   "bytes": 31220,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "kwin-rules",
+   "module": "desktop",
+   "files": 1,
+   "bytes": 4120,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "konsole-profiles",
+   "module": "desktop",
+   "files": 4,
+   "bytes": 6655,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "fonts-user",
+   "module": "desktop",
+   "files": 12,
+   "bytes": 11602460,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "kde-shortcuts",
+   "module": "desktop",
+   "files": 3,
+   "bytes": 22410,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "zsh-rc",
+   "module": "shell",
+   "files": 5,
+   "bytes": 41800,
+   "secrets": [],
+   "skipped": [],
+   "changed": true
+  },
+  {
+   "id": "starship",
+   "module": "shell",
+   "files": 1,
+   "bytes": 2310,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "git-config",
+   "module": "shell",
+   "files": 2,
+   "bytes": 1890,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "packages-pacman",
+   "module": "packages",
+   "files": 1,
+   "bytes": 9420,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "packages-aur",
+   "module": "packages",
+   "files": 1,
+   "bytes": 1180,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  },
+  {
+   "id": "apps-flatpak",
+   "module": "apps",
+   "files": 1,
+   "bytes": 640,
+   "secrets": [],
+   "skipped": [],
+   "changed": false
+  }
+ ]
+}
