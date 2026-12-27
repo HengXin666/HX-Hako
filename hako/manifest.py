@@ -7,7 +7,18 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path, PurePosixPath
 
-MODULES = ("vscode", "ime", "rog", "firefox", "agents", "desktop", "shell", "packages", "apps")
+MODULES = (
+    "vscode",
+    "ime",
+    "rog",
+    "firefox",
+    "office",
+    "agents",
+    "desktop",
+    "shell",
+    "packages",
+    "apps",
+)
 KINDS = ("file", "dir", "command", "links", "blob")
 # Where a blob goes: the data repo's GitHub Release, or HX-CF-Drive for re-obtainable big stuff
 STORES = ("release", "cfdrive")

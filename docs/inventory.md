@@ -68,6 +68,21 @@
 - 只在这台 ROG 上: asusctl rog-control-center supergfxctl, 按主机名分组
 - 自己的 AppImage: `~/Apps/` 下的 HX-Pxy, HXLoLi Studio, HX-Top, mimonitor-toolbox, WocUwu; 存「名字 + GitHub Release 地址」, 恢复时下载最新版, 不存二进制
 
+## 五, Wine 跑的 Microsoft Office
+
+方案在公开仓库 [HX-Office-on-Linux](https://github.com/HengXin666/HX-Office-on-Linux): TuxOffice 运行时 + 自己的 Office 2021 (登录激活), 外加启动器, 菜单项, 去阴影小工具和注册表设置
+
+| 内容 | 路径 | 处理 |
+|---|---|---|
+| 启动器 | `~/.local/bin/ms-office` | 备份 (`office-launcher`) |
+| 启动器设置 (前缀, 运行时路径, 缩放) | `~/.config/ms-office/env` | 备份 (`office-env`) |
+| 菜单项 | `~/.local/share/applications/ms-office-*.desktop` | 备份 (`office-desktop`) |
+| 去阴影小工具, 注册表设置 | 前缀里的 `C:\ms-office\office-noshadow.exe`, `reg/office-tweaks.reg` 改的两个键 | 不备份, 由 `scripts/install.sh` 重装 |
+| 图标 | `~/.local/share/icons/hicolor/256x256/apps/ms-office-*.png` | 不备份, `install.sh` 从装好的 Office 里重新提取 |
+| 不要 | Wine 前缀 (`~/.local/share/wine-office`), 运行时 (`~/.local/share/wine-office-runtime`), `~/.local/state/ms-office` | 几个 GB; 前缀里有 Office 登录令牌, 永远不进备份 |
+
+重装后: `hako restore` 放回上面三项; 再按 HX-Office-on-Linux 的 README 装 TuxOffice, 用自己的安装包或 `tuxoffice install` 装 Office 并登录激活 (运行时和前缀放回 env 里写的路径, 或改 env); 最后在该仓库里跑 `scripts/install.sh`
+
 ## 不进备份的系统层 (防循环暴毙)
 
 显卡驱动 (nvidia-open-dkms), 内核与 initramfs, `/etc/fstab`, GRUB 与 `/boot`, `/etc/mkinitcpio.conf`, 内核模块参数, systemd 系统单元. 这些由引导脚本按发行版默认值生成; 驱动只在恢复报告里提示「上次用的是 nvidia-open-dkms」, 由人确认再装

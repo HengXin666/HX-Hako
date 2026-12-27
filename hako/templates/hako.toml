@@ -125,6 +125,29 @@ src_any = [".config/mozilla/firefox", ".mozilla/firefox"]
 include = ["*.default-release/extensions/**"]
 required = true
 
+# Microsoft Office on Wine (HX-Office-on-Linux): launcher, its settings and the menu entries.
+# Never the Wine prefix or the TuxOffice runtime (GBs, and the prefix holds Office sign-in tokens).
+# The shadow helper and registry tweaks live inside the prefix: after installing TuxOffice and your
+# own Office, rerun scripts/install.sh from github.com/HengXin666/HX-Office-on-Linux to put them back
+[[item]]
+id = "office-launcher"
+module = "office"
+kind = "file"
+src = ".local/bin/ms-office"
+
+[[item]]
+id = "office-env"
+module = "office"
+kind = "file"
+src = ".config/ms-office/env"
+
+[[item]]
+id = "office-desktop"
+module = "office"
+kind = "dir"
+src = ".local/share/applications"
+include = ["ms-office-*.desktop"]
+
 # Agent global prompts and config
 [[item]]
 id = "codex"
