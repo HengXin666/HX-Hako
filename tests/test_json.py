@@ -147,6 +147,37 @@ class Contract(HakoCase):
         self.hako("restore", "--latest", "--only", "firefox")
         self.assertTrue((self.home / prof / "prefs.js").is_file())
 
+    def test_office_keeps_launcher_and_entries_never_prefix(self):
+        for rel in (
+            ".local/bin/ms-office",
+            ".config/ms-office/env",
+            ".local/share/applications/ms-office-word.desktop",
+            ".local/share/applications/other.desktop",
+            ".local/share/wine-office/user.reg",
+            ".local/share/wine-office/drive_c/ms-office/office-noshadow.exe",
+        ):
+            self.put(rel, "x")
+        self.init()
+
+        code, out = self.hako("capture", "--only", "office")
+
+        self.assertEqual(code, 0, out)
+        root = self.data / "files"
+        got = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+        self.assertEqual(
+            got,
+            [
+                "office-desktop/ms-office-word.desktop",
+                "office-env/env",
+                "office-launcher/ms-office",
+            ],
+        )
+        (self.home / ".config/ms-office/env").unlink()
+        (self.home / ".local/share/applications/ms-office-word.desktop").unlink()
+        self.hako("restore", "--latest", "--only", "office")
+        self.assertTrue((self.home / ".config/ms-office/env").is_file())
+        self.assertTrue((self.home / ".local/share/applications/ms-office-word.desktop").is_file())
+
 
 class Small(HakoCase):
     def test_bare_app_repo_uses_gh_owner(self):

@@ -213,6 +213,8 @@ hako doctor     # "冷存储可达" 一项应为 ok
 - VS Code (`vscode`): Code, Code - OSS, VSCodium 哪个目录在就用哪个, 命令也自动选 code / code-oss / codium; 自制插件放进 `~/.local/share/hako/vsix/`, 恢复时先装这些 .vsix 再按清单装商店插件
 - Firefox (`firefox`): profiles.ini 和 `*.default-release` 里的设置, 扩展走 blob (放冷存储); 从不备份 logins.json, key4.db, cookies, 历史和缓存; 恢复保持原来的配置目录名
 
+Wine 跑的 Office (`office`): 启动器 `~/.local/bin/ms-office`, 它的设置 `~/.config/ms-office/env` 和三个菜单项; Wine 前缀, 运行时和 Office 登录令牌不进备份. 恢复后装好 TuxOffice 和自己的 Office, 再跑 [HX-Office-on-Linux](https://github.com/HengXin666/HX-Office-on-Linux) 的 `scripts/install.sh` 重装去阴影小工具与注册表设置, 见 [docs/inventory.md](docs/inventory.md#五-wine-跑的-microsoft-office)
+
 其余体验层 (Agent 全局提示词与 skill, KDE 主题字体面板, Konsole, shell 配置, 软件清单) 见 [docs/inventory.md](docs/inventory.md). 抓取时每个文本文件都做密钥扫描 (API key, token, password 字段, 私钥头), 命中的文件不写入并列出
 
 ### 大文件 (blob)
