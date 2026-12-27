@@ -2,7 +2,8 @@
 # Builds dist/HX-Hako-<version>-<arch>.AppImage and dist/SHA256SUMS (under gui/):
 #   the Qt GUI (Release), Qt deployed by linuxdeploy + linuxdeploy-plugin-qt, the hako python package
 #   (../hako) in usr/share/hx-hako, packed by appimagetool. Tools are pinned and sha256-checked.
-# python3 is not bundled: the GUI runs `python3 -m hako` with the system interpreter.
+# python3 is not bundled: the GUI runs `python3 -m hako` with the system interpreter; hx-git-db is
+# bundled with hako, and PYTHONPYCACHEPREFIX (set by the GUI) keeps the bytecode in ~/.cache.
 #
 # Environment:
 #   HAKO_APPIMAGE_ARCH   x86_64 (default, the released asset) or aarch64 (local experiments only)
@@ -13,6 +14,8 @@
 #   HXUI_GIT             HX-UI-Qt git URL (default: derived from origin by CMake)
 #   FETCHCONTENT_SOURCE_DIR_HXUIQT  build against a local HX-UI-Qt checkout
 set -euo pipefail
+
+HXGITDB_VERSION="0.2.0" # bundled next to hako in usr/share/hx-hako (pyproject: hx-git-db>=0.2)
 
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 GUI="$(cd -- "${HERE}/.." && pwd)"
@@ -110,6 +113,10 @@ main() {
     log "AppDir: hako python package"
     mkdir -p "${APPDIR}/usr/share/hx-hako"
     cp -r "${ROOT}/hako" "${APPDIR}/usr/share/hx-hako/hako"
+    # the system python (Arch: no pip --user) has no hx-git-db; without it every capture from a
+    # desktop-launched GUI fails. Pure python, so the wheel works with any python3 >= 3.12
+    python3 -m pip install --quiet --no-deps --no-compile --disable-pip-version-check \
+        --target "${APPDIR}/usr/share/hx-hako" "hx-git-db==${HXGITDB_VERSION}"
     find "${APPDIR}/usr/share/hx-hako" -name __pycache__ -prune -exec rm -rf {} +
     echo "hx-hako ${VERSION} $(git -C "${ROOT}" describe --always --dirty 2>/dev/null || echo unknown)" \
         > "${APPDIR}/usr/share/hx-hako/bundle.txt"

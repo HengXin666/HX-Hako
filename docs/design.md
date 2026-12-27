@@ -8,6 +8,9 @@
 - 数据仓库: 私有聚合仓库 `__HX-Data__` 的 `hako` 分支 (孤儿分支, 一个应用一个分支, main 只放 README). 树里是 `files/<id>/...` 和 `packages/*.txt`, `apps.txt`, `meta.json` (主机名, 内核, 抓取时间, 本次启动 id), `index.json` (每个条目的文件, 大小, sha256, 因疑似密钥没备份的文件; 部分克隆读不到大小, 所以抓取时写下, `hako show` 只读它). 每次 capture 是一个提交; git 就是版本库
 - 只临时读写: 每个命令把分支 `--filter=blob:none --single-branch` 克隆进临时目录 (`$XDG_RUNTIME_DIR`, 权限 700), 写的命令提交后推送 (被别的机器抢先就 `pull --rebase` 重试 3 次, 同一处改动以本机这次为准), 结束时删掉临时目录, 出错也删. 为什么: 聚合仓库的约定是主分支不放数据, 任何时候只临时读写; 私域内容不在本机留副本, 换机器或重装时也没有一份旧克隆需要同步
 - 本机只留状态: `~/.local/state/hako/` 下的 state.json (暂停, 健康计数), 恢复进度, 以及元数据缓存 history.json (提交的 sha, 时间, 标题, 主机, 标签, 改了哪些条目; 不含文件内容). 每次会话结束刷新缓存, `status` / `history` 默认读它, 不联网 (GUI 靠它秒开), `--refresh` 才去远端
+- 预览不克隆: 每次会话结束还写 `snapshot.json`, 记 HEAD 的 sha, 树里 `files/ commands/ links/ packages/` 下每个路径的 git blob id, hako.toml 原文和 `blobs/*.json` 里的 sha256 与 store (仍然不含文件内容). `capture --dry-run` 把这次会写进去的内容算成 git blob id 和它比, 所以不用克隆; 同时跑一次 `git ls-remote` 确认分支头没被别的机器推进, 推进了就重取清单再比一次. 本机没有 snapshot.json 时 (换机器, 第一次), 做一次 `--no-checkout --depth 1 --filter=blob:none` 克隆, 只按需下载 hako.toml 和 `blobs/*.json`. 为什么: 一次临时克隆在 GitHub 上要 5 秒以上, 而预览要的只是 "和上次比变了什么"
+- 没变的文件不重读: `$XDG_CACHE_HOME/hako/hashes.json` (600) 按绝对路径记 (大小, mtime, ctime, inode) 和算出的结果 (要写入的内容的 git blob id, 密钥命中的模式名), blob 条目整体记一个指纹; 2 秒内改过的文件不记 (同一 mtime 刻度里的再次写入看不出来, 同 git 的 racy 检查). 只有哈希, 大小和模式名, 删掉它只是下一次慢一点
+- 条目之间互不相干 (各写各的 `files/<id>` 等路径), 抓取时放进 4 个线程的池子; 等子进程的 (code --list-extensions, pacman) 和大 blob 先开始. 遍历目录时只进入 include 还可能匹配的子目录, 火狐的 `storage/` 这类大目录不再逐个文件判断
 - 健康标记: git 标签, 带 `hako/` 前缀以免和聚合仓库里别的应用冲突, 也只拉取和推送 `hako/*`. `hako/good/<日期>` 表示这份经过验证, `hako/suspect/<日期>` 表示抓取后那次启动没有正常关机
 - 大文件: 按条目的 `store` 分两处. `release` (默认): 同一个远端仓库的 Release `hako-blobs`, 指针里记 `repo` (owner/name); `cfdrive`: HX-CF-Drive 冷存储, 指针里记 `path` 和整包的 `tar_sha256`. 新指针都带 `store`, 没有这个字段的旧指针按 release 读
 
@@ -65,7 +68,7 @@ HX-CF-Drive 是基于 Cloudflare Worker + Telegram 的网盘. `hako/cfdrive.py` 
 
 ## 图形界面
 
-`gui/`: Qt Quick + HX-UI-Qt, 只通过 `hako <命令> --json` 读写 (契约见 cli-json.md). 概览, 快照时间线, 快照内容 (`hako show`, 逐个文件看), 自检, 下次备份预览 (`capture --dry-run`), 设置; CI 出 AppImage
+`gui/`: Qt Quick + HX-UI-Qt, 只通过 `hako <命令> --json` 读写 (契约见 cli-json.md). capture 的 stderr 进度事件实时显示成阶段, 进度条和逐个填进来的模块, 可以停止 (SIGTERM); 失败时预览框显示错误和重试, 不会一直转圈. 概览, 快照时间线, 快照内容 (`hako show`, 逐个文件看), 自检, 下次备份预览 (`capture --dry-run`), 设置; CI 出 AppImage
 
 ## 以后
 

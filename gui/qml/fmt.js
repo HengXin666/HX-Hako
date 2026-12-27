@@ -100,3 +100,60 @@ function secretHits(items) {
     for (const it of items || []) for (const s of it.secrets || []) out.push(it.id + " · " + s);
     return out;
 }
+
+// capture --json progress events (cli-json.md) folded into one object for the views:
+//   { phase, detail, done, total, files, bytes, eta, elapsed, item, items: [rows in arrival order] }
+function foldProgress(p, ev) {
+    const out = Object.assign({ phase: "start", done: 0, total: 0, files: 0, bytes: 0, items: [] }, p || {});
+    if (ev.event === "item") {
+        const rows = out.items.filter(r => r.id !== ev.item.id); // a rescan sends an item again
+        rows.push(ev.item);
+        out.items = rows;
+    } else {
+        for (const k of ["phase", "detail", "done", "total", "files", "bytes", "eta", "item", "module"])
+            if (ev[k] !== undefined) out[k] = ev[k];
+        if (ev.phase !== "scan" && ev.phase !== "done") out.item = "";
+    }
+    out.elapsed = ev.elapsed || out.elapsed || 0;
+    return out;
+}
+
+// 0..1 for a determinate bar: a little for start-up and the snapshot, the scan by items, the rest for the end
+function progressValue(p) {
+    if (!p) return 0;
+    switch (p.phase) {
+    case "start": return 0.02;
+    case "snapshot": return 0.04;
+    case "remote": case "clone": return p.total ? 0.06 + 0.84 * p.done / p.total : 0.06;
+    case "scan": return p.total ? 0.06 + 0.84 * p.done / p.total : 0.06;
+    case "verify": return 0.92;
+    case "commit": return 0.94;
+    case "push": return 0.97;
+    case "done": return 1;
+    }
+    return 0;
+}
+
+function phaseText(p) {
+    if (!p) return "正在启动…";
+    const t = { start: "正在启动…", snapshot: "读上次快照的清单", remote: "从数据仓库取清单", clone: "克隆数据分支",
+                scan: "扫描要备份的文件", verify: "确认远端没有新快照", commit: "写索引并提交", push: "推送", done: "完成" }[p.phase];
+    if (p.phase === "scan" && p.item) return t + " · " + p.item;
+    return t || p.detail || p.phase;
+}
+
+// "12 / 24 个条目 · 340 个文件 · 52 KB · 约剩 3 秒"
+function progressLine(p, formatBytes) {
+    if (!p || !p.total) return "";
+    let s = p.done + " / " + p.total + " 个条目 · " + p.files + " 个文件 · " + formatBytes(p.bytes);
+    if (p.phase === "scan" && p.eta !== undefined && p.eta !== null && p.done < p.total)
+        s += " · " + (p.eta < 1 ? "马上完成" : "约剩 " + Math.round(p.eta) + " 秒");
+    return s;
+}
+
+// capture --dry-run's base: which snapshot the preview compared against
+function baseText(base) {
+    if (!base || !base.sha) return "";
+    const from = base.source === "remote" ? "刚从数据仓库取的" : "本机记下的";
+    return "对比的是" + from + "快照 " + base.sha.substring(0, 8) + (base.verified === false ? " (没连上远端, 未确认是最新)" : "");
+}

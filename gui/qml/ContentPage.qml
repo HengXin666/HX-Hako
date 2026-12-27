@@ -26,12 +26,34 @@ Page {
     ]
     Component.onCompleted: if (!store.capture && !store.isBusy("preview")) store.preview()
 
-    RowLayout {
+    readonly property bool running: store.isBusy("preview")
+    readonly property var prog: store.previewProgress
+
+    Card {
         Layout.fillWidth: true
-        visible: !page.cap
-        spacing: Theme.space2
-        Spinner { running: !page.cap && page.visible }
-        Text { text: "正在扫描要备份的文件…"; color: Theme.mutedForeground; font.pixelSize: Theme.fontBody }
+        visible: page.running
+        title: Fmt.phaseText(page.prog)
+        subtitle: Fmt.progressLine(page.prog, b => HxUtil.formatBytes(b))
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.space3
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space3
+                ProgressBar { Layout.fillWidth: true; thickness: 6; value: Fmt.progressValue(page.prog) }
+                Button { size: "sm"; text: "停止"; iconName: "square"; onClicked: page.store.cancelPreview() }
+            }
+            ModuleBars { items: page.prog ? page.prog.items : [] }
+        }
+    }
+    Banner {
+        Layout.fillWidth: true
+        visible: !page.running && page.store.previewError !== ""
+        tone: "error"
+        title: "扫描没有完成"
+        text: page.store.previewError
+        actionText: "重试"
+        onAction: page.store.preview()
     }
 
     Banner {
@@ -46,6 +68,7 @@ Page {
         Layout.fillWidth: true
         visible: !!page.cap
         title: "总览"
+        subtitle: page.cap ? Fmt.baseText(page.cap.base) : ""
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space6

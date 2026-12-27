@@ -37,7 +37,9 @@ Page {
         }
     ]
 
-    function openPreview() { if (!store.capture) store.preview(); preview.open(); }
+    // every open scans again: against the local snapshot it takes about a second
+    function openPreview() { store.preview(); preview.open(); }
+    function showPreview() { preview.open(); } // opens without starting a scan (screenshot script)
     function closeAll() { preview.close(); }
 
     Banner {

@@ -141,7 +141,8 @@ AppWindow {
             for (let i = 0; i < pages.length; ++i)
                 out.push({ theme: theme, page: i, file: theme + "-" + String(i + 1).padStart(2, "0") + "-" + pages[i].key });
             const extras = [
-                { page: 0, extra: "preview", file: "preview-dialog" },
+                { page: 0, extra: "preview", file: "preview-dialog", wait: 3500 }, // fixture progress replays first
+                { page: 0, extra: "preview-progress", file: "preview-progress" },
                 { page: 1, extra: "restore", file: "restore-dialog" },
                 { page: 1, extra: "running", file: "restore-running" },
                 { page: 2, extra: "kdeglobals", file: "browse-kdeglobals" },
@@ -162,6 +163,7 @@ AppWindow {
         Theme.mode = shot.theme;
         page = shot.page;
         if (shot.extra === "preview") pageLoader.item.openPreview();
+        else if (shot.extra === "preview-progress") showPreviewProgress();
         else if (shot.extra === "restore") pageLoader.item.openRestore(3);
         else if (shot.extra === "running") pageLoader.item.showRunning(3);
         else if (shot.extra === "kdeglobals") pageLoader.item.pickFile("kde-look", "kdeglobals");
@@ -172,7 +174,20 @@ AppWindow {
                 last_auto: { at: appStore.status && appStore.status.last_auto ? appStore.status.last_auto.at : "", result: "skipped", detail: "自动备份已暂停" } });
         }
     }
+    // mid-scan: the first half of the recorded events, frozen (the replay itself is timing-bound)
+    function showPreviewProgress() {
+        const evs = hako.fixtureEvents("capture-dry-run");
+        const b = Object.assign({}, appStore.busy); b["preview"] = true; appStore.busy = b;
+        appStore.previewError = "";
+        appStore.previewProgress = null;
+        const stop = evs.findIndex(e => e.event === "item" && e.done >= Math.ceil(e.total * 0.55));
+        for (const ev of evs.slice(0, stop < 0 ? evs.length : stop + 2)) appStore.applyProgress("preview", ev);
+        pageLoader.item.showPreview();
+    }
     function finishShot(shot) {
+        if (shot.extra === "preview-progress") {
+            const b = Object.assign({}, appStore.busy); delete b["preview"]; appStore.busy = b;
+        }
         if (pageLoader.item && pageLoader.item.closeAll) pageLoader.item.closeAll();
         if (savedStatus) { appStore.status = savedStatus; savedStatus = null; }
         clearToasts();

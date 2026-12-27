@@ -1,0 +1,233 @@
+{
+ "dry_run": true,
+ "commit": null,
+ "warnings": [],
+ "items": [
+  {
+   "id": "vscode-user",
+   "module": "vscode",
+   "files": 8,
+   "bytes": 15401,
+   "secrets": [
+    "settings.json: github.copilot.advanced.authToken"
+   ],
+   "skipped": [],
+   "changed": true,
+   "redacted": [],
+   "required": true,
+   "warnings": []
+  },
+  {
+   "id": "vscode-extensions",
+   "module": "vscode",
+   "files": 1,
+   "bytes": 6210,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": true,
+   "warnings": []
+  },
+  {
+   "id": "vscode-snippets",
+   "module": "vscode",
+   "files": 5,
+   "bytes": 9876,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": true,
+   "warnings": []
+  },
+  {
+   "id": "agents-skills",
+   "module": "agents",
+   "files": 46,
+   "bytes": 388240,
+   "secrets": [],
+   "skipped": [],
+   "changed": true,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "agents-claude",
+   "module": "agents",
+   "files": 6,
+   "bytes": 52113,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "agents-codex",
+   "module": "agents",
+   "files": 3,
+   "bytes": 8840,
+   "secrets": [],
+   "skipped": [
+    "auth.json"
+   ],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "kde-look",
+   "module": "desktop",
+   "files": 14,
+   "bytes": 96344,
+   "secrets": [],
+   "skipped": [],
+   "changed": true,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "kde-panels",
+   "module": "desktop",
+   "files": 2,
+   "bytes": 31220,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "kwin-rules",
+   "module": "desktop",
+   "files": 1,
+   "bytes": 4120,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "konsole-profiles",
+   "module": "desktop",
+   "files": 4,
+   "bytes": 6655,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "fonts-user",
+   "module": "desktop",
+   "files": 12,
+   "bytes": 11602460,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "kde-shortcuts",
+   "module": "desktop",
+   "files": 3,
+   "bytes": 22410,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "zsh-rc",
+   "module": "shell",
+   "files": 5,
+   "bytes": 41800,
+   "secrets": [],
+   "skipped": [],
+   "changed": true,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "starship",
+   "module": "shell",
+   "files": 1,
+   "bytes": 2310,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "git-config",
+   "module": "shell",
+   "files": 2,
+   "bytes": 1890,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "packages-pacman",
+   "module": "packages",
+   "files": 1,
+   "bytes": 9420,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "packages-aur",
+   "module": "packages",
+   "files": 1,
+   "bytes": 1180,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  },
+  {
+   "id": "apps-flatpak",
+   "module": "apps",
+   "files": 1,
+   "bytes": 640,
+   "secrets": [],
+   "skipped": [],
+   "changed": false,
+   "redacted": [],
+   "required": false,
+   "warnings": []
+  }
+ ],
+ "base": {
+  "sha": "5b81d04c2e9a7f3b1d6e8a0c4f2b9d7e6a1c3f50",
+  "source": "cache",
+  "refreshed_at": "2026-12-26T13:05:12+00:00",
+  "verified": true
+ }
+}

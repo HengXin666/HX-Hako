@@ -91,6 +91,9 @@ class HakoCase(unittest.TestCase):
             "HOME": str(self.home),
             "GIT_CONFIG_NOSYSTEM": "1",
             "XDG_RUNTIME_DIR": str(self.run_dir),
+            "XDG_CACHE_HOME": str(self.home / ".cache"),
+            # stderr is captured together with stdout here; tests that read the stream enable it
+            "HAKO_PROGRESS": "0",
         }
         patches = [
             mock.patch.dict(os.environ, env),
