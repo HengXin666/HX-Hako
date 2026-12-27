@@ -108,12 +108,16 @@ def session(
         yield s
         if write:
             db.push("hako: update")
-        from . import cache  # cache reads the clone through the session
+        from . import cache, snapshot  # both read the clone through the session
 
         try:
             cache.refresh(db)
         except (RuntimeError, OSError, ValueError) as e:
             s.notes.append(f"刷新本地历史缓存失败: {e}")
+        try:  # what the next `capture --dry-run` compares against, without a clone
+            snapshot.refresh(db)
+        except (RuntimeError, OSError, ValueError) as e:
+            s.notes.append(f"刷新本地快照清单失败: {e}")
     except BranchNotFoundError:
         raise GitError(f"{url} 上没有分支 {branch}, 先运行 hako init {url}") from None
     except GitError:

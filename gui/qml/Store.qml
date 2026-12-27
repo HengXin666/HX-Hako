@@ -2,6 +2,7 @@
 //   Store { id: store; hako: win.hako; onNotify: (text, kind) => win.toast(text, kind) }
 //   store.refreshAll(); store.backupNow(); store.planRestore(sha)
 import QtQuick
+import "fmt.js" as Fmt
 
 QtObject {
     id: store
@@ -11,6 +12,11 @@ QtObject {
     property var history: []
     property var doctor: null
     property var capture: null       // capture --dry-run
+    property var previewProgress: null // capture --dry-run progress events folded by Fmt.foldProgress
+    property var backupProgress: null  // the same for 立即备份
+    property string previewError: ""   // why the last preview failed ("" = it did not)
+    property int previewId: -1
+    property int backupId: -1
     property var restorePlan: null   // restore --dry-run for restoreSha
     property string restoreSha: ""
     property string restoreLog: ""
@@ -51,8 +57,23 @@ QtObject {
     function refreshRemote() { start("status", "status", ["--refresh"]); refreshHistory(); refreshDoctor(); }
     function refreshHistory() { start("history", "history", ["-n", "30"]); }
     function refreshDoctor() { start("doctor", "doctor"); }
-    function preview() { start("preview", "capture", ["--dry-run"]); }
-    function backupNow() { if (!isBusy("backup")) start("backup", "capture"); }
+    // a preview takes about a second against the local snapshot, so every open runs a fresh one
+    function preview() {
+        if (isBusy("preview")) return;
+        previewError = "";
+        previewProgress = Fmt.foldProgress(null, { event: "progress", phase: "start" });
+        previewId = start("preview", "capture", ["--dry-run"]);
+    }
+    function cancelPreview() { if (isBusy("preview")) hako.cancel(previewId); }
+    function backupNow() {
+        if (isBusy("backup")) return;
+        backupProgress = Fmt.foldProgress(null, { event: "progress", phase: "start" });
+        backupId = start("backup", "capture");
+    }
+    function applyProgress(kind, ev) {
+        if (kind === "preview") previewProgress = Fmt.foldProgress(previewProgress, ev);
+        else if (kind === "backup") backupProgress = Fmt.foldProgress(backupProgress, ev);
+    }
     function ack() { start("ack", "ack"); }
     function installTimer() { start("timer", "install-timer"); }
     function planRestore(sha) {
@@ -90,7 +111,7 @@ QtObject {
             case "status": store.status = json; store.lastError = ""; break;
             case "history": store.history = json || []; break;
             case "doctor": store.doctor = json; break;
-            case "preview": store.capture = json; break;
+            case "preview": store.capture = json; store.previewError = ""; break;
             case "show": if (store.wants(args, "--at", store.browseSha)) store.snapshot = json; break;
             case "file": if (args.indexOf(store.fileSpec) >= 0) store.fileView = json; break;
             case "backup":
@@ -111,6 +132,7 @@ QtObject {
         }
         function onFailed(id, cmd, args, error) {
             const kind = store.done(id);
+            if (kind === "preview") store.previewError = error; // the dialog shows it instead of spinning
             if (kind === "status") store.lastError = error;
             if (kind === "restore") {
                 store.restoreLog += "\n失败: " + error + "\n";
@@ -124,6 +146,12 @@ QtObject {
             }
             if (kind !== "status") store.notify(error, "error");
         }
+        function onCancelled(id, cmd, args) {
+            const kind = store.done(id);
+            if (kind === "preview") { store.previewProgress = null; store.notify("已停止预览", "info"); }
+            if (kind === "backup") { store.backupProgress = null; store.notify("已停止备份, 没有提交", "info"); }
+        }
+        function onProgress(id, ev) { store.applyProgress(store.pending[id], ev); }
         function onOutput(id, line) {
             if (store.pending[id] === "restore") store.restoreLog += line + "\n";
         }

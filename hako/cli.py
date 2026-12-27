@@ -7,24 +7,16 @@ and an error object always carries "error" and "code" (docs/cli-json.md)
 import argparse
 import json
 import os
+import signal
 import sys
+import time
 
-from . import (
-    auto,
-    capture,
-    config,
-    doctor,
-    gitstore,
-    health,
-    info,
-    install,
-    manifest,
-    restore,
-    setup_venv,
-    show,
-    state,
-)
-from .config import Remote
+_T0 = time.monotonic()
+
+# Command modules are imported where they are used: the GUI waits for the first progress event,
+# and importing every module up front costs more than the event budget on a slow disk
+from . import config, gitstore, manifest  # noqa: E402
+from .config import Remote  # noqa: E402
 
 
 def _modules(raw: str | None) -> set[str] | None:
@@ -47,24 +39,34 @@ def _ok(detail: list[str], ok: bool = True) -> Out:
 
 
 def cmd_init(a, r: Remote) -> Out:
+    from . import install
+
     return _ok(install.init(a.url, a.branch))
 
 
 def cmd_capture(a, r: Remote) -> Out:
+    from . import capture
+
     code, result = capture.run(r, _modules(a.only), a.dry_run)
     return code, result, capture.format_text(result)
 
 
 def cmd_restore(a, r: Remote) -> Out:
+    from . import restore
+
     code, result = restore.run(r, a.at, a.latest, _modules(a.only), a.dry_run)
     return code, result, restore.format_text(result)
 
 
 def cmd_health(a, r: Remote) -> Out:
+    from . import health
+
     return _ok(health.run(r))
 
 
 def cmd_ack(a, r: Remote) -> Out:
+    from . import state
+
     st = state.load()
     was = st.get("paused")
     st["paused"], st["paused_reason"] = False, ""
@@ -73,6 +75,8 @@ def cmd_ack(a, r: Remote) -> Out:
 
 
 def cmd_status(a, r: Remote) -> Out:
+    from . import info
+
     if a.refresh:
         info.refresh(r)
     s = info.status(r)
@@ -80,6 +84,8 @@ def cmd_status(a, r: Remote) -> Out:
 
 
 def cmd_history(a, r: Remote) -> Out:
+    from . import info
+
     if not r.url:
         msg = "还没有配置数据仓库, 先运行 hako init <仓库地址>"
         return 1, {"error": msg, "code": 1}, msg
@@ -90,6 +96,8 @@ def cmd_history(a, r: Remote) -> Out:
 
 
 def cmd_show(a, r: Remote) -> Out:
+    from . import show
+
     code, result = show.run(r, a.at, a.file, a.raw, a.refresh)
     text = None if a.json else show.format_text(result, a.raw)
     result.pop("_raw", None)
@@ -97,11 +105,15 @@ def cmd_show(a, r: Remote) -> Out:
 
 
 def cmd_doctor(a, r: Remote) -> Out:
+    from . import doctor
+
     result = doctor.run()
     return (1 if result["level"] == "fail" else 0), result, doctor.format_text(result)
 
 
 def cmd_auto(a, r: Remote) -> Out:
+    from . import auto
+
     code, result = auto.run(r, force=a.force)
     return code, result, auto.format_text(result)
 
@@ -113,10 +125,14 @@ def _exit(result: tuple[bool, list[str]]) -> Out:
 
 
 def cmd_install_timer(a, r: Remote) -> Out:
+    from . import install
+
     return _exit(install.install_timer())
 
 
 def cmd_setup_venv(a, r: Remote) -> Out:
+    from . import setup_venv
+
     return _exit(setup_venv.setup())
 
 
@@ -173,14 +189,46 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: list[str] | None = None) -> int:
+# commands that stream progress events on stderr with --json (docs/cli-json.md)
+PROGRESS_CMDS = ("capture",)
+
+
+def _on_term(signum, frame):
+    # the GUI's cancel: end running children (code, pacman), then unwind like Ctrl-C so the
+    # temp clone is deleted on the way out
+    from . import sh
+
+    sh.kill_children()
+    raise KeyboardInterrupt
+
+
+def main(argv: list[str] | None = None, t0: float | None = None, announced: bool = False) -> int:
+    """announced: __main__ already wrote the start event"""
     a = build_parser().parse_args(argv)
+    from . import progress
+
+    if a.json and a.cmd in PROGRESS_CMDS and os.environ.get("HAKO_PROGRESS", "1") != "0":
+        progress.enable(sys.stderr, t0 or _T0)
+        if not announced:
+            progress.phase("start", a.cmd)
+    if not sys.stdin or not sys.stdin.isatty():
+        # nobody can answer a credential prompt; fail fast instead of waiting for git's timeout
+        os.environ.setdefault("GIT_TERMINAL_PROMPT", "0")
+    old_term = None
+    if argv is None:  # the real process, not a test calling main()
+        old_term = signal.signal(signal.SIGTERM, _on_term)
     if os.environ.get("HAKO_DATA"):
         print("警告: HAKO_DATA 已废弃并被忽略; 数据在 hako init 设置的远端分支上", file=sys.stderr)
     try:
         code, obj, text = a.fn(a, config.load())
     except (manifest.ManifestError, gitstore.GitError, OSError, ValueError) as e:
         code, obj, text = 1, {"error": str(e), "code": 1}, f"错误: {e}"
+    except KeyboardInterrupt:
+        code, obj, text = 130, {"error": "已取消", "code": 130}, "已取消"
+    finally:
+        if old_term is not None:
+            signal.signal(signal.SIGTERM, old_term)
+        progress.disable()
     if a.json:
         print(json.dumps(obj, indent=2, ensure_ascii=False))
     elif text is not None:

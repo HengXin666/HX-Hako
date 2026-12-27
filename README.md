@@ -148,7 +148,8 @@ hako setup-venv              建 ~/.local/share/hako/venv 装 hx-git-db, 写 ~/.
 数据存在私有聚合仓库 `__HX-Data__` 的 `hako` 分支上 (一个应用一个分支, main 不放数据). 本机不留数据仓库的副本: 每个命令把分支克隆进临时目录 (`$XDG_RUNTIME_DIR`, 权限 700), 读写, 提交推送 (冲突时 `pull --rebase` 重试 3 次), 然后删掉
 
 - 地址和分支在 `~/.config/hako/config.json`, 可用 `HAKO_REMOTE` / `HAKO_BRANCH` 临时覆盖; 旧的 `--data` 和 `HAKO_DATA` 已去掉 (设了 `HAKO_DATA` 只打印一行警告)
-- 本机只留状态: `~/.local/state/hako/` 下的暂停与健康计数, 恢复进度, 和只含提交元数据的 `history.json`
+- 本机只留状态: `~/.local/state/hako/` 下的暂停与健康计数, 恢复进度, 只含提交元数据的 `history.json`, 和给预览用的 `snapshot.json` (上次快照里每个路径的 git 对象 id 与清单, 不含文件内容); `~/.cache/hako/hashes.json` 记没变的文件的哈希, 删了只是下次预览慢一点
+- `capture --dry-run` (预览) 不克隆: 和本机的 snapshot.json 比, 同时用一次 `git ls-remote` 确认远端没有更新的快照, 通常一两秒; `--json` 时 stderr 逐行输出进度事件 (格式见 [docs/cli-json.md](docs/cli-json.md))
 - 健康标记是 git 标签 `hako/good/<日期>` 与 `hako/suspect/<日期>`, 只拉取和推送 `hako/*`
 
 三层存放, 按丢了能不能再拿回来分:
@@ -233,7 +234,7 @@ hako doctor     # "冷存储可达" 一项应为 ok
 
 <p align="center"><a href="../../releases/latest"><b>⬇ 下载 AppImage</b></a></p>
 
-`hx-hako` 是 Qt Quick 桌面界面: 概览 (立即备份 / 预览备份 / 暂停时恢复自动备份), 快照 (时间线, 表格, 先看计划再恢复), 快照内容, 自检, 下次备份预览, 设置. 它按 `$HAKO_BIN`, PATH 上的 `hako`, `python3 -m hako` 的顺序找命令行, AppImage 自带一份 hako
+`hx-hako` 是 Qt Quick 桌面界面: 概览 (立即备份 / 预览备份 / 暂停时恢复自动备份), 快照 (时间线, 表格, 先看计划再恢复), 快照内容, 自检, 下次备份预览, 设置. 它按 `$HAKO_BIN`, PATH 上的 `hako`, `~/.local/bin/hako` (从桌面菜单启动时 PATH 里常常没有它), `python3 -m hako` 的顺序找命令行, AppImage 自带一份 hako 和 hx-git-db
 
 ```bash
 cmake -S gui -B build/gui -G Ninja

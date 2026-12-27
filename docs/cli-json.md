@@ -48,10 +48,32 @@
 ## hako capture --json [--dry-run] [--only M]
 
 ```json
-{"dry_run": true, "commit": null,
+{"dry_run": true, "commit": null, "warnings": [],
  "items": [{"id": "vscode-user", "module": "vscode", "files": 8, "bytes": 15401,
-            "secrets": ["settings.json: secret-field"], "skipped": [], "changed": true}]}
+            "secrets": ["settings.json: secret-field"], "skipped": [], "changed": true}],
+ "base": {"sha": "5b81d04...", "source": "cache", "refreshed_at": "...", "verified": true}}
 ```
+
+- `base` (新增, 只有 `--dry-run` 有): 预览对比的那份快照. `source` 为 `cache` 表示用的是本机的 `~/.local/state/hako/snapshot.json` (每次读写数据仓库后更新, 只有路径, git 对象 id, 清单和大文件指针的 sha256, 不含文件内容), `remote` 表示这次刚从远端取的 (本机还没有, 或远端分支已被别的机器推进). `verified` 为 false: 没连上远端 (`git ls-remote` 失败或超时), 按本机记下的那份比较, `warnings` 里有一条说明
+- `--dry-run` 不再克隆数据分支: 远端只用来确认分支头 (`git ls-remote`, 和扫描同时进行); 本机没有 snapshot.json 时做一次不检出的深度 1 部分克隆, 只下载 hako.toml 和 `blobs/*.json`. 没改过的文件按 (大小, mtime, ctime, inode) 从 `$XDG_CACHE_HOME/hako/hashes.json` 取结果, 不重读不重算
+
+### 进度事件 (capture --json)
+
+stdout 仍然只有一个 JSON (上面的结果), 读旧格式的程序不受影响. 运行中 stderr 每行一个事件, 都以 `{"event":` 开头, 带 `elapsed` (启动后的秒数); 别的 stderr 行照旧是日志. `HAKO_PROGRESS=0` 关掉
+
+```json
+{"event": "progress", "phase": "start", "detail": "capture", "elapsed": 0.0}
+{"event": "progress", "phase": "scan", "item": "vscode-user", "module": "vscode",
+ "done": 3, "total": 24, "files": 120, "bytes": 51234, "eta": 0.8, "elapsed": 0.31}
+{"event": "item", "item": {"id": "vscode-user", "module": "vscode", "files": 8, ...}, "done": 4, "total": 24, "elapsed": 0.4}
+{"event": "progress", "phase": "done", "elapsed": 1.1}
+```
+
+- `phase` 依次取 `start`, `snapshot` (读本机快照清单), `remote` (从远端取清单; 本机没有或已过期时才有), `scan` (逐个条目), `verify` (等远端分支头), `done`; 真正备份时是 `start`, `clone`, `scan`, `commit`, `push`, `done`. 读者遇到不认识的 `phase` 应当照常显示 `detail`
+- `item` 事件在一个条目扫完时发出, `item` 和结果 `items` 里的同一项相同; 远端分支被推进后会重扫一遍, 同一个 `id` 可能再来一次, 以后来的为准
+- `done` / `total` 按条目计 (含 packages), `eta` 是按已用时间估的剩余秒数, 还没有条目完成时没有这个字段
+- 第一行 (`start`) 在加载其余代码之前写出, 通常 50 ms 内到达
+- 取消: 给进程发 SIGTERM, 它结束正在跑的子进程 (code, pacman), 删掉临时克隆, 输出 `{"error": "已取消", "code": 130}`, 退出码 130
 
 ## hako restore --dry-run --json [--at REV | --latest] [--only M]
 
