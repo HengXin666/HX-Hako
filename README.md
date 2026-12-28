@@ -9,6 +9,7 @@
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B%20%C2%B7%20HX--Git--DB-bc8cff?style=flat-square&logo=python&logoColor=white">
   <img alt="Qt 6 / QML" src="https://img.shields.io/badge/Qt%206-QML%20%2B%20HX--UI--Qt-41cd52?style=flat-square&logo=qt&logoColor=white">
   <img alt="可靠快照: 3 次健康启动" src="https://img.shields.io/badge/%E5%8F%AF%E9%9D%A0%E5%BF%AB%E7%85%A7-3%20%E6%AC%A1%E5%81%A5%E5%BA%B7%E5%90%AF%E5%8A%A8-5eead4?style=flat-square">
+  <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-5eead4?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -314,6 +315,6 @@ bash bootstrap/build.sh /tmp/hako.sh      # 把 bootstrap 拼成一个脚本并�
 
 ## 许可
 
-仓库暂未附带许可证文件 (LICENSE)
+[MIT](LICENSE)
 
 <p align="center"><img src="docs/assets/art/sticker.png" alt="看板娘把一台小笔记本从箱子里举出来" width="96"><br><sub>看板娘在把重装好的机器从箱子里搬回来; 头图与头像是 HXLoLi 博客的同一位看板娘</sub></p>
