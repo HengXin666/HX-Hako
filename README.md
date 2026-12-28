@@ -1,13 +1,14 @@
 <p align="center">
-  <img src="docs/img/banner.svg" alt="HX-Hako: Arch + KDE 开发机的每日备份与一行重装, 只恢复健康过的快照" width="100%">
+  <img src="docs/assets/hero.svg" alt="HX-Hako: Arch + KDE 开发机的每日备份与一行重装, 看板娘给熬过三次健康启动的快照箱盖上薄荷色的章, 崩过的箱子被锁链锁在一边" width="100%">
 </p>
 
 <p align="center">
-  <a href="../../actions/workflows/gui.yml"><img alt="gui" src="https://img.shields.io/badge/gui-AppImage-ff88ff?style=flat-square"></a>
-  <a href="../../actions/workflows/pages.yml"><img alt="bootstrap" src="https://img.shields.io/badge/bootstrap-curl%20%7C%20bash-58c4ff?style=flat-square"></a>
+  <a href="../../actions/workflows/gui.yml"><img alt="gui" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-Hako/gui.yml?style=flat-square&label=gui&color=5eead4"></a>
+  <a href="../../actions/workflows/pages.yml"><img alt="bootstrap" src="https://img.shields.io/badge/bootstrap-curl%20%7C%20bash-ff8fa3?style=flat-square"></a>
   <img alt="Arch Linux" src="https://img.shields.io/badge/Arch%20Linux-KDE%20Plasma%206-1793d1?style=flat-square&logo=archlinux&logoColor=white">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B%20%C2%B7%20HX--Git--DB-bc8cff?style=flat-square&logo=python&logoColor=white">
   <img alt="Qt 6 / QML" src="https://img.shields.io/badge/Qt%206-QML%20%2B%20HX--UI--Qt-41cd52?style=flat-square&logo=qt&logoColor=white">
+  <img alt="可靠快照: 3 次健康启动" src="https://img.shields.io/badge/%E5%8F%AF%E9%9D%A0%E5%BF%AB%E7%85%A7-3%20%E6%AC%A1%E5%81%A5%E5%BA%B7%E5%90%AF%E5%8A%A8-5eead4?style=flat-square">
 </p>
 
 <p align="center">
@@ -18,15 +19,21 @@
 
 <p align="center">
   <a href="#这是什么">这是什么</a> ·
+  <a href="#它是怎么工作的">工作原理</a> ·
   <a href="#截图">截图</a> ·
+  <a href="#快速开始">快速开始</a> ·
   <a href="#防循环暴毙">防循环暴毙</a> ·
   <a href="#裸机重装">裸机重装</a> ·
   <a href="#日常用法">日常用法</a> ·
   <a href="#自动备份">自动备份</a> ·
   <a href="#自检">自检</a> ·
   <a href="#图形界面">图形界面</a> ·
+  <a href="#路线图">路线图</a> ·
   <a href="docs/design.md">设计</a>
 </p>
+
+<p align="center"><img src="docs/assets/terminal.svg" alt="终端卡: hako status 显示两份快照在观察中, 健康启动 0/3, 最早一天后可成为 good; hako history 列出 candidate 与 plain 提交和改了哪些条目" width="100%"></p>
+<p align="center"><sub>在容器里用演示 HOME 和本地裸仓库 <code>/tmp/hako-data.git</code> 跑两次 <code>hako capture</code> 之后的真实输出</sub></p>
 
 ---
 
@@ -43,6 +50,20 @@ HX-Hako 只做两件事:
 
 <p align="center"><img src="docs/img/screens/overview.webp" alt="概览: 上次备份, 最新可靠快照, 下一个可靠快照还差几次健康启动, 时间线, 自检, 自动备份" width="88%"></p>
 <p align="center"><sub>概览: 上次备份, 最新可靠快照, 下一份还差几次健康启动, 时间线上绿色是可靠, 红色是可疑</sub></p>
+
+## 它是怎么工作的
+
+<p align="center"><img src="docs/assets/flow.svg" alt="一个快照的一生: 1 抓取, 2 观察 (健康启动 0/3), 3 可靠 (hako/good/*), 4 在 Arch ISO 里重装, 5 首次登录恢复最近的 good" width="100%"></p>
+
+1. **抓取**: `hako-auto.timer` 触发 `hako auto`, 自检通过且距上次超过 20 小时才抓体验层, 一天最多一次提交, 没有变化就不提交
+2. **观察**: 新提交先是 candidate, `hako status` 里显示 "健康启动 0/3" 和最早什么时候能成为 good
+3. **可靠**: 抓取后健康启动满 3 次且超过 24 小时打 `hako/good/<日期>`; 这期间没正常关机就打 `hako/suspect/<日期>` 并暂停抓取, 直到 `hako ack`
+4. **重装**: 机器坏了, 在官方 Arch ISO 里 `curl -L <owner>.github.io/HX-Hako | bash`, 认出旧分区, 输入 `yes` 才动盘
+5. **恢复**: 首次登录接着跑 `hako restore`, 默认取最近的 `hako/good/*`, 必装项最先, 中断后从断点继续
+
+## 特性
+
+<p align="center"><img src="docs/assets/features.svg" alt="六张特性卡: 只备份体验层, 只恢复可靠快照, 每天自动备份, Arch ISO 一行重装, 密钥不进仓库, Qt Quick 界面" width="100%"></p>
 
 ## 截图
 
@@ -66,6 +87,18 @@ HX-Hako 只做两件事:
     <td align="center"><sub>自检: 每项 ok / warn / fail / skip 和修复建议</sub></td>
   </tr>
 </table>
+
+## 快速开始
+
+已经装好的 Arch + KDE 上, 三条命令之后每天自动备份 (需要 Python 3.12 以上; 详见 [日常用法](#日常用法)):
+
+```bash
+python3 -m hako setup-venv        # 在仓库根目录跑一次: 建 venv, 装 hx-git-db, 写 ~/.local/bin/hako
+hako init <数据仓库地址>           # 记下数据仓库和分支, 远端没有 hako 分支就新建
+hako install-timer                # 每天自动备份
+```
+
+电脑坏了要重装: 见 [裸机重装](#裸机重装), 在 Arch ISO 里一行 `curl`. 图形界面在 [Releases](../../releases/latest) 下载 AppImage
 
 ## 防循环暴毙
 
@@ -247,6 +280,15 @@ gui/packaging/build-appimage.sh                       # gui/dist/HX-Hako-<版本
 
 发版: 改 `gui/CMakeLists.txt` 的 `project(VERSION)`, 推 `gui-v<版本>` 标签, CI 打 AppImage 并发 Release, 界面里的更新检查读它. 详见 [gui/README.md](gui/README.md)
 
+## 路线图
+
+- [x] 每日自动备份与自检, Arch ISO 短命令恢复, Qt 界面 (#2)
+- [x] 预览备份不克隆, 实时进度可停止, 失败不再一直转圈 (#3, #4)
+- [x] 图标换成 Q 版看板娘头像 (#5, #6)
+- [x] 收入 Wine 跑的 Office 的启动器, 设置与菜单项 (#8)
+- [x] README 换成看板娘头图与动画卡片 (#9)
+- [ ] 还没有排期, 欢迎开 issue
+
 ## 开发
 
 ```bash
@@ -263,4 +305,15 @@ bash bootstrap/build.sh /tmp/hako.sh      # 把 bootstrap 拼成一个脚本并�
 | [docs/cli-json.md](docs/cli-json.md) | `--json` 输出格式, GUI 只读这个 |
 | [docs/inventory.md](docs/inventory.md) | 备份清单从哪来 |
 
-<p align="center"><img src="docs/img/avatar.png" alt="HX-Hako 看板娘" width="96"><br><sub>头像与头图里是 HXLoLi 博客的看板娘, 她在把环境装进箱子</sub></p>
+## 参与贡献
+
+- 先开 issue 说清要改什么, 再从 `main` 开分支 (`feat/<slug>`, `fix/<slug>`, `docs/<slug>`)
+- 提交与 PR 标题用 Conventional Commits, 如 `feat(hako): 说明`; PR 正文写 `## Why` 与 `Closes #N`
+- 合入前跑 `python3 -m unittest discover -s tests`, 改了 `gui/` 再跑 `ctest --test-dir build/gui`; CI 绿后 squash 合入
+- README 的卡片 (`docs/assets/*.svg`) 由 `docs/assets/showcase.json` 生成: 改 json, 再按 HX-Home 的 hx-readme-showcase skill 跑 `showcase.py` 重新生成, 不手改 SVG
+
+## 许可
+
+仓库暂未附带许可证文件 (LICENSE)
+
+<p align="center"><img src="docs/assets/art/sticker.png" alt="看板娘把一台小笔记本从箱子里举出来" width="96"><br><sub>看板娘在把重装好的机器从箱子里搬回来; 头图与头像是 HXLoLi 博客的同一位看板娘</sub></p>
