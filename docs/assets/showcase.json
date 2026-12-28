@@ -1,0 +1,154 @@
+{
+  "repo": "HengXin666/HX-Hako",
+  "identity": {
+    "verb": "给熬过三次健康启动的快照盖上可靠的章",
+    "pose_key": "stamp-good-seal-on-healthy-snapshot-crate",
+    "motif": "blocks",
+    "layout": "art-left",
+    "why": "备份: 方块阵做背景, 薄荷色是可靠快照的颜色; 看板娘只给健康启动过的箱子盖章, 崩过的箱子被锁链锁在一边"
+  },
+  "palette": {
+    "bg": "#0a1213",
+    "card": "#111c1d",
+    "line": "#243433",
+    "fg": "#ecf6f4",
+    "mute": "#98aeab",
+    "a1": "#5eead4",
+    "a2": "#ff8fa3",
+    "a3": "#bc8cff"
+  },
+  "sticker": "docs/assets/art/sticker.png",
+  "hero": {
+    "layout": "art-left",
+    "motif": "blocks",
+    "art": "docs/assets/art/hero-art.jpg",
+    "motif_opacity": 0.3,
+    "kicker": "箱 · HAKO",
+    "title": "HX-Hako",
+    "tagline": "Arch + KDE 开发机的每日备份与一行重装",
+    "slogan": "只恢复健康过的快照 · 不再循环暴毙",
+    "chips": [
+      "hako 0.2.0",
+      "Python 3.12 · HX-Git-DB",
+      "Qt 6 · AppImage"
+    ]
+  },
+  "terminal": {
+    "label": "hako status 与 hako history 的真实输出: 在容器里用演示 HOME 和本地裸仓库跑了两次 capture",
+    "title": "hako · 演示 HOME, 数据仓库 /tmp/hako-data.git",
+    "prompt": "$",
+    "columns": 1,
+    "blocks": [
+      {
+        "cmd": "hako status",
+        "out": [
+          "数据仓库: /tmp/hako-data.git",
+          "分支: hako",
+          "本地缓存: 2026-12-28T15:12:53+00:00",
+          "HEAD: 32de17f0 capture arch-dev 2026-12-28T15:12:53+00:00",
+          "最新 good: 无",
+          "自动抓取: 正常",
+          "每日定时器 hako-auto.timer: 未启用",
+          "上次自动运行: 无",
+          "冷存储 HX-CF-Drive: 冷存储未配置",
+          "  观察中 9e18df1c 抓取于 2026-12-28T23:12:51+08:00, 健康启动 0/3, 最早 2026-12-29T23:12:51+08:00 可成为 good",
+          "  观察中 32de17f0 抓取于 2026-12-28T23:12:53+08:00, 健康启动 0/3, 最早 2026-12-29T23:12:53+08:00 可成为 good"
+        ]
+      },
+      {
+        "cmd": "hako history",
+        "out": [
+          "32de17f0 2026-12-28T23:12:53+08:00 candidate arch-dev   vscode-user",
+          "9e18df1c 2026-12-28T23:12:51+08:00 candidate arch-dev   fcitx5, konsole-data, shell, vscode-user",
+          "36fb6c25 2026-12-28T23:12:50+08:00 plain                packages"
+        ]
+      }
+    ]
+  },
+  "flow": {
+    "label": "HX-Hako 一个快照的一生: 抓取, 观察, 可靠, 重装, 恢复",
+    "style": "steps",
+    "nodes": [
+      {
+        "title": "抓取",
+        "sub": "hako-auto.timer · 每天至多一次"
+      },
+      {
+        "title": "观察",
+        "sub": "健康启动 0/3 · candidate"
+      },
+      {
+        "title": "可靠",
+        "sub": "满 3 次且超过 24 小时 · hako/good/*"
+      },
+      {
+        "title": "重装",
+        "sub": "Arch ISO 里 curl | bash"
+      },
+      {
+        "title": "恢复",
+        "sub": "首次登录取最近的 good"
+      }
+    ]
+  },
+  "features": {
+    "label": "HX-Hako 特性",
+    "cols": 2,
+    "items": [
+      {
+        "icon": "box",
+        "title": "只备份体验层",
+        "sub": "hako.toml · 拒收表",
+        "points": [
+          "VS Code, 输入法, Firefox, KDE, Agent skill",
+          "驱动, 内核, fstab, /etc 永不进备份"
+        ]
+      },
+      {
+        "icon": "shield",
+        "title": "只恢复可靠快照",
+        "sub": "hako/good/* · hako/suspect/*",
+        "points": [
+          "健康启动 3 次且超过 24 小时才打 good",
+          "上次没正常关机: 打 suspect 并暂停抓取"
+        ]
+      },
+      {
+        "icon": "clock",
+        "title": "每天自动备份",
+        "sub": "hako-auto.timer · hako auto",
+        "points": [
+          "开机 45 分钟后, 和每天 21:00",
+          "自检有 fail 时当天不备份"
+        ]
+      },
+      {
+        "icon": "rocket",
+        "title": "Arch ISO 一行重装",
+        "sub": "curl -L <owner>.github.io/HX-Hako | bash",
+        "points": [
+          "认出旧分区, 默认格式化 ROOT, 保留 HOME",
+          "首次登录自动拉回最近的可靠快照"
+        ]
+      },
+      {
+        "icon": "lock",
+        "title": "密钥不进仓库",
+        "sub": "每个文本文件做密钥扫描",
+        "points": [
+          "API key, token, password 字段, 私钥头",
+          "logins.json, key4.db, cookies 从不备份"
+        ]
+      },
+      {
+        "icon": "window",
+        "title": "Qt Quick 界面",
+        "sub": "HX-UI-Qt · hako --json",
+        "points": [
+          "恢复前先看计划: 装几个包, 写几个文件",
+          "AppImage 自带 hako 与 hx-git-db"
+        ]
+      }
+    ]
+  }
+}
