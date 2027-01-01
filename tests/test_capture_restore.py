@@ -158,6 +158,26 @@ class CaptureRestore(HakoCase):
         self.assertFalse(state.progress_path(sha).exists())
 
 
+    def test_mitemite_settings_and_progress_round_trip(self):
+        cfg, prog = ".config/hx-mitemite", ".local/state/hx-mitemite/progress.json"
+        for name in ("hx-mitemite.ini", "update.ini", "mpv.conf", "default-apps.before"):
+            self.put(f"{cfg}/{name}", name)
+        self.put(prog, '{"schema": 2}')
+        self.put(".local/state/hx-mitemite/anime.json", "{}")
+        self.init()
+        code, out = self.hako("capture")
+        self.assertEqual(code, 0, out)
+        for rel in (f"{cfg}/hx-mitemite.ini", f"{cfg}/default-apps.before", prog):
+            (self.home / rel).unlink()
+        self.put(f"{cfg}/hx-mitemite.ini", "edited")
+
+        code, out = self.hako("restore", "--latest", "--only", "apps")
+
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.home / cfg / "hx-mitemite.ini").read_text(), "hx-mitemite.ini")
+        self.assertEqual((self.home / prog).read_text(), '{"schema": 2}')
+        self.assertFalse((self.home / cfg / "default-apps.before").exists())
+
 class ManifestRejects(unittest.TestCase):
     def test_absolute_and_parent_src_rejected(self):
         for src in ("/etc", "../outside", "a/../../b", "~/.zshrc", ""):

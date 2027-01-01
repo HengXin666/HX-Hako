@@ -66,7 +66,7 @@
 - 应用: google-chrome firefox chromium telegram-desktop wechat-bin wemeet-bin obs-studio mpv qbittorrent tabby-bin btop libreoffice-still libreoffice-still-zh-cn
 - 系统小件: zsh zsh-autosuggestions zsh-completions zsh-syntax-highlighting earlyoom zram-generator reflector paru
 - 只在这台 ROG 上: asusctl rog-control-center supergfxctl, 按主机名分组
-- 自己的 AppImage: `~/Apps/` 下的 HX-Pxy, HXLoLi Studio, HX-Top, mimonitor-toolbox, WocUwu; 存「名字 + GitHub Release 地址」, 恢复时下载最新版, 不存二进制
+- 自己的 AppImage: `~/Apps/` 下的 HX-Pxy, HXLoLi Studio, HX-Top, HX-MiteMite, mimonitor-toolbox, WocUwu; 存「名字 + GitHub Release 地址」, 恢复时下载最新版, 不存二进制
 
 ## 五, Wine 跑的 Microsoft Office
 
@@ -82,6 +82,18 @@
 | 不要 | Wine 前缀 (`~/.local/share/wine-office`), 运行时 (`~/.local/share/wine-office-runtime`), `~/.local/state/ms-office` | 几个 GB; 前缀里有 Office 登录令牌, 永远不进备份 |
 
 重装后: `hako restore` 放回上面三项; 再按 HX-Office-on-Linux 的 README 装 TuxOffice, 用自己的安装包或 `tuxoffice install` 装 Office 并登录激活 (运行时和前缀放回 env 里写的路径, 或改 env); 最后在该仓库里跑 `scripts/install.sh`
+
+## 六, HX-MiteMite 播放器
+
+AppImage 走 `apps.txt` (`HX-MiteMite HX-MiteMite`), 恢复时下载最新 Release
+
+| 内容 | 路径 | 处理 |
+|---|---|---|
+| 设置, 额外 mpv 配置, 更新偏好 | `~/.config/hx-mitemite/{hx-mitemite.ini,mpv.conf,update.ini}` | 备份 (`mitemite-config`) |
+| 每个文件的观看进度, 最近播放 | `~/.local/state/hx-mitemite/progress.json` | 备份 (`mitemite-progress`); 观看记录, 只进私有数据仓库 |
+| 不要 | `~/.config/hx-mitemite/default-apps.before` | 记的是旧机器被接管前的默认程序, 换机后没有意义 |
+
+重装后: `hako restore` 放回 AppImage 和上面两项; 再跑该 Release 的 `update.sh` (或仓库里 `packaging/install-appimage.sh`) 建 `~/Apps/HX-MiteMite.AppImage` 链接, 菜单项并设为默认程序
 
 ## 不进备份的系统层 (防循环暴毙)
 
