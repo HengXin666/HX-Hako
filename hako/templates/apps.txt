@@ -2,6 +2,7 @@
 # A bare repo belongs to the account gh is signed in as (gh api user); owner/repo also works
 HX-Pxy hx-pxy
 HX-Top HX-Top
+HX-MiteMite HX-MiteMite
 # HXLoLi Studio <repo>
 # mimonitor-toolbox <repo>
 # WocUwu <repo>

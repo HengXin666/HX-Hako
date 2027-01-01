@@ -148,6 +148,23 @@ kind = "dir"
 src = ".local/share/applications"
 include = ["ms-office-*.desktop"]
 
+# HX-MiteMite (video player; apps.txt brings back the AppImage): settings, the extra mpv.conf, update
+# preferences and the per-file watch progress. Not default-apps.before: it records the mime defaults the
+# old machine had before MiteMite took over, so restoring it would make --restore-default-apps put back
+# another machine's choices. progress.json holds watch history: private data repo only
+[[item]]
+id = "mitemite-config"
+module = "apps"
+kind = "dir"
+src = ".config/hx-mitemite"
+include = ["hx-mitemite.ini", "update.ini", "mpv.conf"]
+
+[[item]]
+id = "mitemite-progress"
+module = "apps"
+kind = "file"
+src = ".local/state/hx-mitemite/progress.json"
+
 # Agent global prompts and config
 [[item]]
 id = "codex"
