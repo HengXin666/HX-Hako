@@ -50,6 +50,8 @@ jobs:
           host: linux
           target: desktop
           arch: linux_gcc_64
+          # HX-UI-Qt >= 0.25 compiles its effect shaders (glass, ThemeTransition) with qsb at build time
+          modules: qtshadertools
           cache: true
 
       - name: Build and unit tests
