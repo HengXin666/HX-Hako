@@ -17,6 +17,7 @@ Page {
     title: "快照内容"
     subtitle: "一份快照里实际存了哪些文件; 点文本文件看内容. 疑似含密钥的文件不会进快照"
     scrollable: false
+    maxContentWidth: 0 // three panes side by side: use the whole width
     actions: [
         Button {
             id: pickBtn
@@ -25,23 +26,18 @@ Page {
             text: page.snap && page.snap.sha ? "快照 " + Fmt.short(page.snap.sha) + (page.snap.is_good ? " · 可靠" : "")
                                              : "选择快照"
             onClicked: snapMenu.open()
+            // the history as menu entries (Menu model): a new history rebuilds them, the open one is checked
             Menu {
                 id: snapMenu
                 y: pickBtn.height + 4
-                MenuItem { text: "最新的可靠快照"; iconName: "shield-check"; onTriggered: page.store.loadSnapshot("") }
-                MenuSeparator {}
-                Instantiator {
-                    model: page.store.history
-                    onObjectAdded: (i, obj) => snapMenu.insertItem(i + 2, obj)
-                    onObjectRemoved: (i, obj) => snapMenu.removeItem(obj)
-                    delegate: MenuItem {
-                        required property var modelData
-                        text: Fmt.short(modelData.sha) + "  " + Fmt.when(modelData.date) + "  " + Fmt.stateText(modelData.state)
-                        checkable: true
-                        checked: !!(page.snap && page.snap.sha && page.snap.sha.indexOf(modelData.sha) === 0)
-                        onTriggered: page.store.loadSnapshot(modelData.sha)
-                    }
-                }
+                model: [{ id: "", text: "最新的可靠快照", icon: "shield-check" }, { separator: true }].concat(
+                    page.store.history.map(h => ({
+                        id: h.sha,
+                        text: Fmt.short(h.sha) + "  " + Fmt.when(h.date) + "  " + Fmt.stateText(h.state),
+                        checkable: true,
+                        checked: !!(page.snap && page.snap.sha && page.snap.sha.indexOf(h.sha) === 0)
+                    })))
+                onTriggered: id => page.store.loadSnapshot(id)
             }
         },
         Button {
@@ -85,7 +81,7 @@ Page {
         visible: !page.snap
         spacing: Theme.space2
         Spinner { running: !page.snap && page.visible }
-        Text { text: "正在读取快照…"; color: Theme.mutedForeground; font.pixelSize: Theme.fontBody }
+        Text { text: "正在读取快照…"; color: Theme.textSecondary; font.pixelSize: Theme.fontBody }
     }
 
     Banner {
@@ -108,7 +104,7 @@ Page {
                 Layout.fillWidth: true
                 text: !page.sum ? "" : "这份快照共 " + page.sum.items + " 项 / " + page.sum.files + " 个文件 / "
                       + Fmt.size(page.sum.bytes) + ", 其中 " + page.sum.secret_skipped + " 个文件因疑似密钥未备份"
-                color: Theme.foreground
+                color: Theme.textPrimary
                 font.pixelSize: Theme.fontBody
                 wrapMode: Text.Wrap
             }
@@ -120,7 +116,7 @@ Page {
             }
             Text {
                 text: page.snap ? Fmt.when(page.snap.captured_at || page.snap.date) + (page.snap.host ? " · " + page.snap.host : "") : ""
-                color: Theme.mutedForeground
+                color: Theme.textSecondary
                 font.pixelSize: Theme.fontSmall
             }
         }
@@ -141,7 +137,7 @@ Page {
         spacing: Theme.space4
 
         Card {
-            Layout.preferredWidth: 300
+            Layout.preferredWidth: 320
             Layout.fillWidth: false
             Layout.fillHeight: true
             fillContent: true
@@ -184,7 +180,7 @@ Page {
             Text {
                 visible: page.store.fileSpec === ""
                 text: "在中间选一个文本文件"
-                color: Theme.mutedForeground
+                color: Theme.textSecondary
                 font.pixelSize: Theme.fontSmall
             }
             Spinner { visible: page.store.fileSpec !== "" && !page.fv; running: visible }
@@ -192,7 +188,7 @@ Page {
                 visible: !!(page.fv && page.fv.error)
                 Layout.fillWidth: true
                 text: page.fv && page.fv.error ? page.fv.error : ""
-                color: Theme.mutedForeground
+                color: Theme.textSecondary
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.Wrap
             }

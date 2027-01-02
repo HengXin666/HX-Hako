@@ -19,11 +19,11 @@ ColumnLayout {
         Icon {
             name: root.secrets.length ? "key" : "file-text"
             size: 15
-            color: root.secrets.length ? Theme.warning : Theme.mutedForeground
+            color: root.secrets.length ? Theme.warning : Theme.textSecondary
         }
         Text {
             text: root.item.id || ""
-            color: Theme.foreground
+            color: Theme.textPrimary
             font.pixelSize: Theme.fontBody
             font.family: Theme.fontMono
             elide: Text.ElideRight
@@ -34,14 +34,14 @@ ColumnLayout {
         Badge { visible: !!root.item.changed; text: "有变化"; tone: "brand"; dot: true }
         Text {
             text: (root.item.files || 0) + " 个文件"
-            color: Theme.mutedForeground
+            color: Theme.textSecondary
             font.pixelSize: Theme.fontSmall
             Layout.preferredWidth: 70
             horizontalAlignment: Text.AlignRight
         }
         Text {
             text: HxUtil.formatBytes(root.item.bytes || 0)
-            color: Theme.foreground
+            color: Theme.textPrimary
             font.pixelSize: Theme.fontSmall
             font.family: Theme.fontMono
             Layout.preferredWidth: 76

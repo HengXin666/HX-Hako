@@ -20,10 +20,10 @@ ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
             spacing: Theme.space3
-            Icon { name: Fmt.moduleIcon(row.modelData.module); size: 16; color: Theme.mutedForeground }
+            Icon { name: Fmt.moduleIcon(row.modelData.module); size: 16; color: Theme.textSecondary }
             Text {
                 text: Fmt.moduleText(row.modelData.module)
-                color: Theme.foreground
+                color: Theme.textPrimary
                 font.pixelSize: Theme.fontBody
                 Layout.preferredWidth: 96
                 elide: Text.ElideRight
@@ -36,14 +36,14 @@ ColumnLayout {
             }
             Text {
                 text: row.modelData.items.length + " 项 · " + row.modelData.files + " 个文件"
-                color: Theme.mutedForeground
+                color: Theme.textSecondary
                 font.pixelSize: Theme.fontSmall
                 Layout.preferredWidth: 110
                 horizontalAlignment: Text.AlignRight
             }
             Text {
                 text: HxUtil.formatBytes(row.modelData.bytes)
-                color: Theme.foreground
+                color: Theme.textPrimary
                 font.pixelSize: Theme.fontSmall
                 font.family: Theme.fontMono
                 Layout.preferredWidth: 76

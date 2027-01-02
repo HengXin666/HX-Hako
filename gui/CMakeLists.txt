@@ -1,6 +1,6 @@
 # hx-hako: the Qt Quick GUI for HX-Hako. It runs `hako <cmd> --json` (docs/cli-json.md) and shows the result.
 cmake_minimum_required(VERSION 3.21)
-project(hx-hako-gui VERSION 0.1.0 LANGUAGES CXX)
+project(hx-hako-gui VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,7 +40,7 @@ set(HAKO_GH_OWNER "${_owner}" CACHE STRING "GitHub owner of HX-Hako releases (up
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    GIT_TAG        v0.3.4
+    GIT_TAG        v0.25.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 

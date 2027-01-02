@@ -89,35 +89,42 @@ Page {
         ModuleBars { Layout.topMargin: Theme.space2; items: page.items }
     }
 
-    Repeater {
-        model: page.groups
-        delegate: Card {
-            id: grp
-            required property var modelData
-            Layout.fillWidth: true
-            spacing: 0
-            Collapsible {
-                Layout.fillWidth: true
-                title: Fmt.moduleText(grp.modelData.module)
-                subtitle: grp.modelData.items.length + " 项 · " + grp.modelData.files + " 个文件 · "
-                          + HxUtil.formatBytes(grp.modelData.bytes)
-                iconName: Fmt.moduleIcon(grp.modelData.module)
-                expanded: true
-                trailing: [
-                    Badge {
-                        visible: grp.modelData.secrets > 0
-                        text: grp.modelData.secrets + " 处密钥"
-                        tone: "warning"
-                    }
-                ]
-                ColumnLayout {
+    // one card per module: built after the page switch has settled, so the totals above show at once
+    Staged {
+        stage: 1
+        ColumnLayout {
+            spacing: Theme.space6
+            Repeater {
+                model: page.groups
+                delegate: Card {
+                    id: grp
+                    required property var modelData
                     Layout.fillWidth: true
                     spacing: 0
-                    Repeater {
-                        model: grp.modelData.items
-                        delegate: ItemRow {
-                            required property var modelData
-                            item: modelData
+                    Collapsible {
+                        Layout.fillWidth: true
+                        title: Fmt.moduleText(grp.modelData.module)
+                        subtitle: grp.modelData.items.length + " 项 · " + grp.modelData.files + " 个文件 · "
+                                  + HxUtil.formatBytes(grp.modelData.bytes)
+                        iconName: Fmt.moduleIcon(grp.modelData.module)
+                        expanded: true
+                        trailing: [
+                            Badge {
+                                visible: grp.modelData.secrets > 0
+                                text: grp.modelData.secrets + " 处密钥"
+                                tone: "warning"
+                            }
+                        ]
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Repeater {
+                                model: grp.modelData.items
+                                delegate: ItemRow {
+                                    required property var modelData
+                                    item: modelData
+                                }
+                            }
                         }
                     }
                 }

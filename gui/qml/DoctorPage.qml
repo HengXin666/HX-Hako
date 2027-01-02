@@ -41,70 +41,74 @@ Page {
             StatTile { Layout.fillWidth: true; value: String(page.count("ok")); caption: "正常"; tint: Theme.success }
             StatTile { Layout.fillWidth: true; value: String(page.count("warn")); caption: "注意"; tint: Theme.warning }
             StatTile { Layout.fillWidth: true; value: String(page.count("fail")); caption: "异常"; tint: Theme.destructive }
-            StatTile { Layout.fillWidth: true; value: String(page.count("skip")); caption: "跳过"; tint: Theme.mutedForeground }
+            StatTile { Layout.fillWidth: true; value: String(page.count("skip")); caption: "跳过"; tint: Theme.textSecondary }
         }
     }
 
-    Card {
-        Layout.fillWidth: true
-        title: "检查项"
-        spacing: 0
-        Repeater {
-            // problems first, then ok, then skipped
-            model: page.checks.map((c, i) => ({ c: c, i: i }))
-                .sort((a, b) => (page.rank[a.c.level] - page.rank[b.c.level]) || (a.i - b.i)).map(x => x.c)
-            delegate: ColumnLayout {
-                id: chk
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                spacing: 0
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border; visible: chk.index > 0 }
-                RowLayout {
+    // the list of checks fills in after the page switch has settled
+    Staged {
+        stage: 1
+        Card {
+            Layout.fillWidth: true
+            title: "检查项"
+            spacing: 0
+            Repeater {
+                // problems first, then ok, then skipped
+                model: page.checks.map((c, i) => ({ c: c, i: i }))
+                    .sort((a, b) => (page.rank[a.c.level] - page.rank[b.c.level]) || (a.i - b.i)).map(x => x.c)
+                delegate: ColumnLayout {
+                    id: chk
+                    required property var modelData
+                    required property int index
                     Layout.fillWidth: true
-                    Layout.topMargin: Theme.space3
-                    Layout.bottomMargin: Theme.space3
-                    spacing: Theme.space3
-                    Badge {
-                        Layout.alignment: Qt.AlignTop
-                        Layout.preferredWidth: 52
-                        text: Fmt.levelText(chk.modelData.level)
-                        tone: Fmt.levelTone(chk.modelData.level)
-                        dot: true
-                    }
-                    ColumnLayout {
+                    spacing: 0
+                    Divider { visible: chk.index > 0 }
+                    RowLayout {
                         Layout.fillWidth: true
-                        spacing: 3
-                        Text {
-                            Layout.fillWidth: true
-                            text: chk.modelData.title
-                            color: Theme.foreground
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap
+                        Layout.topMargin: Theme.space3
+                        Layout.bottomMargin: Theme.space3
+                        spacing: Theme.space3
+                        Badge {
+                            Layout.alignment: Qt.AlignTop
+                            Layout.preferredWidth: 52
+                            text: Fmt.levelText(chk.modelData.level)
+                            tone: Fmt.levelTone(chk.modelData.level)
+                            dot: true
                         }
-                        Text {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: chk.modelData.detail
-                            color: Theme.mutedForeground
-                            font.pixelSize: Theme.fontSmall
-                            wrapMode: Text.Wrap
+                            spacing: 3
+                            Text {
+                                Layout.fillWidth: true
+                                text: chk.modelData.title
+                                color: Theme.textPrimary
+                                font.pixelSize: Theme.fontBody
+                                font.weight: Font.DemiBold
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: chk.modelData.detail
+                                color: Theme.textSecondary
+                                font.pixelSize: Theme.fontSmall
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                visible: chk.modelData.fix !== ""
+                                text: "怎么办: " + chk.modelData.fix
+                                color: chk.modelData.level === "fail" ? Theme.destructive : Theme.warning
+                                font.pixelSize: Theme.fontSmall
+                                wrapMode: Text.Wrap
+                            }
                         }
-                        Text {
-                            Layout.fillWidth: true
+                        IconButton {
+                            Layout.alignment: Qt.AlignTop
                             visible: chk.modelData.fix !== ""
-                            text: "怎么办: " + chk.modelData.fix
-                            color: chk.modelData.level === "fail" ? Theme.destructive : Theme.warning
-                            font.pixelSize: Theme.fontSmall
-                            wrapMode: Text.Wrap
+                            iconName: "copy"
+                            tip: "复制建议"
+                            onClicked: { HxUtil.copyText(chk.modelData.fix); page.store.notify("已复制", "success"); }
                         }
-                    }
-                    IconButton {
-                        Layout.alignment: Qt.AlignTop
-                        visible: chk.modelData.fix !== ""
-                        iconName: "copy"
-                        tip: "复制建议"
-                        onClicked: { HxUtil.copyText(chk.modelData.fix); page.store.notify("已复制", "success"); }
                     }
                 }
             }

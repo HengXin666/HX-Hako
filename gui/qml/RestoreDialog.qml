@@ -13,6 +13,7 @@ Item {
     property var snap: null
     readonly property var plan: store.restorePlan
     readonly property bool planReady: !!(plan && !plan.error && plan.steps)
+    readonly property bool suspect: !!(snap && snap.state === "suspect")
 
     function ask(s) { snap = s; store.planRestore(s.sha); confirm.open(); }
     function showRun(s) {   // screenshots: the log view with a plan's steps as output
@@ -23,6 +24,7 @@ Item {
             + "[3/8] vscode-user: 写入 8 个文件, 替换 2 个 … 完成\n[4/8] vscode-extensions: 安装 41 个扩展 …\n";
         run.open();
     }
+    function start() { confirm.close(); store.restore(snap.sha); run.open(); }
     function closeAll() { confirm.close(); run.close(); store.restoreState = ""; }
 
     Dialog {
@@ -37,7 +39,7 @@ Item {
             visible: !root.plan
             spacing: Theme.space2
             Spinner { running: !root.plan && confirm.visible }
-            Text { text: "正在生成恢复计划…"; color: Theme.mutedForeground; font.pixelSize: Theme.fontBody }
+            Text { text: "正在生成恢复计划…"; color: Theme.textSecondary; font.pixelSize: Theme.fontBody }
         }
         Banner {
             Layout.fillWidth: true
@@ -51,7 +53,7 @@ Item {
             visible: !!(root.snap && root.snap.state === "suspect")
             tone: "warning"
             title: "这是可疑快照"
-            text: "建议改用最近的可靠快照."
+            text: "建议改用最近的可靠快照. 仍要恢复就按住「按住恢复」."
         }
         Repeater {
             model: root.planReady ? root.plan.steps : []
@@ -68,17 +70,17 @@ Item {
                     font.pixelSize: Theme.fontSmall
                     Layout.preferredWidth: 16
                 }
-                Icon { name: Fmt.moduleIcon(step.modelData.module); size: 15; color: Theme.mutedForeground }
+                Icon { name: Fmt.moduleIcon(step.modelData.module); size: 15; color: Theme.textSecondary }
                 Text {
                     text: step.modelData.action
-                    color: Theme.foreground
+                    color: Theme.textPrimary
                     font.pixelSize: Theme.fontBody
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
                 Text {
                     text: step.modelData.id.replace(/^item:/, "")
-                    color: Theme.mutedForeground
+                    color: Theme.textSecondary
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.fontSmall
                 }
@@ -91,11 +93,21 @@ Item {
         buttons: [
             Button { text: "取消"; onClicked: confirm.close() },
             Button {
-                kind: root.snap && root.snap.state === "suspect" ? "danger" : "primary"
+                visible: !root.suspect
+                kind: "primary"
                 text: "开始恢复"
                 iconName: "rotate-ccw"
                 enabled: root.planReady && !root.store.isBusy("restore")
-                onClicked: { confirm.close(); root.store.restore(root.snap.sha); run.open(); }
+                onClicked: root.start()
+            },
+            // a suspect snapshot may bring the problem back: hold to confirm instead of one click
+            HoldButton {
+                visible: root.suspect
+                kind: "danger"
+                text: "按住恢复"
+                iconName: "rotate-ccw"
+                enabled: root.planReady && !root.store.isBusy("restore")
+                onConfirmed: root.start()
             }
         ]
     }

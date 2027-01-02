@@ -1,6 +1,8 @@
 # hx-hako (GUI)
 
-Qt Quick 桌面界面, 组件全部来自 HX-UI-Qt. 只通过 `hako <命令> --json` (见 `../docs/cli-json.md`) 读写, 不碰数据仓库
+Qt Quick 桌面界面, 组件全部来自 HX-UI-Qt (0.25 现代界面: 玻璃侧栏, Codex 标题栏, PageHost 切页, Ctrl+K 命令面板, 设置页可选实色 / 毛玻璃 / 液态玻璃). 只通过 `hako <命令> --json` (见 `../docs/cli-json.md`) 读写, 不碰数据仓库
+
+快捷键: Ctrl+K 命令面板 (页面, 立即备份, 预览, 自检, 最近的快照), Ctrl+Shift+L 深浅色, Ctrl+B 侧栏, F5 刷新, Ctrl+, 设置
 
 页面: 概览 (立即备份 / 预览备份 / 暂停时恢复自动备份), 快照 (时间线, 表格, 先看计划再恢复, 查看内容), 快照内容 (`hako show`: 条目, 文件, 只读查看文本), 自检, 下次备份预览 (`capture --dry-run`), 设置
 
