@@ -35,13 +35,13 @@ Dialog {
             Text {
                 Layout.fillWidth: true
                 text: Fmt.phaseText(dlg.prog)
-                color: Theme.foreground
+                color: Theme.textPrimary
                 font.pixelSize: Theme.fontBody
                 elide: Text.ElideRight
             }
             Text {
                 text: Math.round(Fmt.progressValue(dlg.prog) * 100) + "%"
-                color: Theme.mutedForeground
+                color: Theme.textSecondary
                 font.pixelSize: Theme.fontSmall
                 font.family: Theme.fontMono
             }
@@ -55,7 +55,7 @@ Dialog {
             Layout.fillWidth: true
             text: Fmt.progressLine(dlg.prog, b => HxUtil.formatBytes(b))
             visible: text !== ""
-            color: Theme.mutedForeground
+            color: Theme.textSecondary
             font.pixelSize: Theme.fontSmall
         }
     }
@@ -86,14 +86,14 @@ Dialog {
         StatTile {
             value: String(dlg.hits.length)
             caption: "密钥命中"
-            tint: dlg.hits.length ? Theme.warning : Theme.foreground
+            tint: dlg.hits.length ? Theme.warning : Theme.textPrimary
         }
     }
     Text {
         Layout.fillWidth: true
         visible: !!dlg.cap && text !== ""
         text: dlg.cap ? Fmt.baseText(dlg.cap.base) + (dlg.prog && dlg.prog.elapsed ? " · 用时 " + dlg.prog.elapsed.toFixed(1) + " 秒" : "") : ""
-        color: Theme.mutedForeground
+        color: Theme.textSecondary
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.Wrap
     }

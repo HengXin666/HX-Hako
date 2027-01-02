@@ -1,8 +1,7 @@
-// SnapFileList: the files of one snapshot item. Text files open in the viewer; a blob item lists the
+// SnapFileList: the files of one snapshot item (HxUi DetailList). Text files open in the viewer; a blob item lists the
 // members of its 大文件包 (kept as a Release asset, not viewable); secret hits that were not backed up last.
 //   SnapFileList { item: it; selectedPath: p; onOpened: path => store.openFile(it.id + "/" + path) }
 import QtQuick
-import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
 import HxUi
 import "fmt.js" as Fmt
@@ -26,57 +25,53 @@ ColumnLayout {
         text: root.isBlob ? "存在 Release 资产 " + root.item.blob.asset + " 里, 不进 git; 这里只列成员, 不能直接打开" : ""
     }
 
-    ListView {
+    // the files in HxUi's DetailList: a text file opens in the viewer when picked (click, Up / Down, Enter);
+    // binary and blob members are faint and do not open
+    DetailList {
         id: list
         Layout.fillWidth: true
         Layout.fillHeight: true
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        model: root.files
-        B.ScrollBar.vertical: ScrollBar {}
-        delegate: Rectangle {
-            id: row
-            required property var modelData
-            readonly property bool viewable: !root.isBlob && row.modelData.text !== false
-            readonly property bool selected: modelData.path === root.selectedPath
-            width: ListView.view.width
-            height: 34
-            radius: Theme.radiusMd
-            color: selected ? Theme.brandSoft : hover.hovered && viewable ? Theme.hover : "transparent"
-            HoverHandler { id: hover; cursorShape: row.viewable ? Qt.PointingHandCursor : Qt.ArrowCursor }
-            TapHandler { enabled: row.viewable; onTapped: root.opened(row.modelData.path) }
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.space2
-                anchors.rightMargin: Theme.space3
-                spacing: Theme.space2
-                Icon {
-                    name: root.isBlob ? "package" : row.viewable ? "file-text" : "lock"
-                    size: 14
-                    color: row.selected ? Theme.brand : Theme.mutedForeground
-                }
-                Text {
-                    text: row.modelData.path
-                    color: row.viewable ? (row.selected ? Theme.brand : Theme.foreground) : Theme.mutedForeground
-                    font.pixelSize: Theme.fontSmall
-                    font.family: Theme.fontMono
-                    elide: Text.ElideMiddle
-                    Layout.fillWidth: true
-                }
-                Text {
-                    text: Fmt.size(row.modelData.bytes)
-                    color: Theme.mutedForeground
-                    font.pixelSize: Theme.fontCaption
-                    font.family: Theme.fontMono
-                }
+        multiSelect: false
+        resizableColumns: false
+        headerColor: Theme.card
+        titleTitle: "文件"
+        keyRole: "path"
+        typeAheadRole: "title"
+        columns: [{ role: "sizeText", title: "大小", width: 78, align: "right" }]
+        model: ListModel { id: fileRows }
+        function fill() {
+            fileRows.clear();
+            for (const f of root.files) {
+                const viewable = !root.isBlob && f.text !== false;
+                fileRows.append({ path: f.path, title: f.path, sizeText: Fmt.size(f.bytes), dim: !viewable,
+                                  iconName: root.isBlob ? "package" : viewable ? "file-text" : "lock" });
             }
+            sync();
+        }
+        function sync() {
+            for (let i = 0; i < fileRows.count; ++i)
+                if (fileRows.get(i).path === root.selectedPath) {
+                    if (!(selection.length === 1 && selection[0] === i)) { setSelection([i]); currentIndex = i; }
+                    return;
+                }
+        }
+        Connections {
+            target: root
+            function onFilesChanged() { list.fill(); }
+            function onSelectedPathChanged() { list.sync(); }
+        }
+        Component.onCompleted: fill()
+        onSelectionChanged: {
+            if (selection.length !== 1) return;
+            const r = fileRows.get(selection[0]);
+            if (!r.dim && r.path !== root.selectedPath) root.opened(r.path);
         }
     }
 
     Text {
         visible: root.item !== null && root.files.length === 0
         text: "这个条目在快照里没有文件"
-        color: Theme.mutedForeground
+        color: Theme.textSecondary
         font.pixelSize: Theme.fontSmall
     }
 
@@ -102,10 +97,10 @@ ColumnLayout {
             required property string modelData
             Layout.fillWidth: true
             spacing: Theme.space2
-            Icon { name: "key"; size: 14; color: Theme.mutedForeground }
+            Icon { name: "key"; size: 14; color: Theme.textSecondary }
             Text {
                 text: "密钥值已换成占位符, 恢复时保留本机的值: " + modelData
-                color: Theme.mutedForeground
+                color: Theme.textSecondary
                 font.pixelSize: Theme.fontCaption
                 elide: Text.ElideRight
                 Layout.fillWidth: true

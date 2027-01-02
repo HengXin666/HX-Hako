@@ -23,6 +23,7 @@ Page {
     subtitle: "一键备份开发与桌面环境; 重装后恢复到最近一份「可靠」快照"
     actions: [
         Button {
+            id: previewBtn
             text: "预览备份"
             iconName: "eye"
             loading: page.store.isBusy("preview")
@@ -87,7 +88,7 @@ Page {
             Layout.fillWidth: true
             visible: !!(page.last && page.last.result === "skipped")
             text: page.last ? "今天的自动备份已跳过: " + (page.last.detail || "原因未知") + " (" + Fmt.ago(page.last.at) + ")" : ""
-            color: Theme.mutedForeground
+            color: Theme.textSecondary
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.Wrap
         }
@@ -103,7 +104,7 @@ Page {
                 Layout.fillWidth: true
                 value: page.good ? Fmt.when(page.good.date) : "暂无"
                 caption: page.good ? "最新可靠快照 · " + Fmt.short(page.good.sha) : "最新可靠快照"
-                tint: page.good ? Theme.success : Theme.mutedForeground
+                tint: page.good ? Theme.success : Theme.textSecondary
             }
             StatTile {
                 Layout.fillWidth: true
@@ -124,7 +125,7 @@ Page {
             spacing: Theme.space4
             Text {
                 text: page.tr ? Fmt.short(page.tr.sha) : ""
-                color: Theme.foreground
+                color: Theme.textPrimary
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fontBody
             }
@@ -136,7 +137,7 @@ Page {
             }
             Text {
                 text: page.tr ? "健康启动 " + page.tr.healthy_boots + " / " + page.tr.needed_boots : ""
-                color: Theme.foreground
+                color: Theme.textPrimary
                 font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
             }
@@ -145,14 +146,14 @@ Page {
             Layout.fillWidth: true
             visible: !!page.tr
             text: page.tr ? "最早 " + Fmt.when(page.tr.good_after) + " (" + Fmt.ago(page.tr.good_after) + ") 成为可靠快照" : ""
-            color: Theme.mutedForeground
+            color: Theme.textSecondary
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.Wrap
         }
         Text {
             visible: !page.tr
             text: "没有正在观察的快照"
-            color: Theme.mutedForeground
+            color: Theme.textSecondary
             font.pixelSize: Theme.fontBody
         }
         SnapshotStrip {
@@ -163,38 +164,44 @@ Page {
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.space4
-        Card {
+    // the lower row is built after the page switch has settled (first screen at once, this fills in)
+    Staged {
+        stage: 1
+        RowLayout {
             Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            Layout.fillHeight: true
-            title: "自检"
-            subtitle: page.doc ? "检查于 " + Fmt.when(page.doc.checked_at) : ""
-            actions: [ Button { size: "sm"; kind: "ghost"; text: "查看"; iconName: "chevron-right"; onClicked: page.navigate("doctor") } ]
-            StatusLine {
+            spacing: Theme.space4
+            Card {
                 Layout.fillWidth: true
-                iconName: "shield-check"
-                tone: page.doc ? Fmt.levelTone(page.doc.level) : "neutral"
-                readonly property var problems: page.doc ? page.doc.checks.filter(c => c.level === "warn" || c.level === "fail") : []
-                text: !page.doc ? "正在检查…" : problems.length === 0 ? "一切正常"
-                    : problems[0].detail + (problems.length > 1 ? " 等 " + problems.length + " 项" : "")
+                Layout.preferredWidth: 1
+                Layout.fillHeight: true
+                title: "自检"
+                subtitle: page.doc ? "检查于 " + Fmt.when(page.doc.checked_at) : ""
+                actions: [ Button { size: "sm"; kind: "ghost"; text: "查看"; iconName: "chevron-right"; onClicked: page.navigate("doctor") } ]
+                StatusLine {
+                    Layout.fillWidth: true
+                    iconName: "shield-check"
+                    tone: page.doc ? Fmt.levelTone(page.doc.level) : "neutral"
+                    readonly property var problems: page.doc ? page.doc.checks.filter(c => c.level === "warn" || c.level === "fail") : []
+                    text: !page.doc ? "正在检查…" : problems.length === 0 ? "一切正常"
+                        : problems[0].detail + (problems.length > 1 ? " 等 " + problems.length + " 项" : "")
+                }
             }
-        }
-        Card {
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            Layout.fillHeight: true
-            title: "自动备份"
-            subtitle: "开机 45 分钟后与每天 21:00, 自检红灯就跳过"
-            AutoTimerRow { store: page.store }
+            Card {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.fillHeight: true
+                title: "自动备份"
+                subtitle: "开机 45 分钟后与每天 21:00, 自检红灯就跳过"
+                AutoTimerRow { store: page.store }
+            }
         }
     }
 
     PreviewDialog {
         id: preview
         store: page.store
+        motion: "expand"
+        origin: previewBtn
         onShowAll: page.navigate("content")
     }
 }

@@ -28,6 +28,8 @@ int main(int argc, char *argv[]) {
     }
 
     QGuiApplication app(argc, argv);
+    // before the first window: the sidebar's glass (vibrancy, Theme.translucentSidebar) needs an alpha channel
+    hxui::prepareTranslucency();
     QGuiApplication::setApplicationName(QStringLiteral("hx-hako"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-Hako"));
     QGuiApplication::setApplicationVersion(QStringLiteral(HAKO_GUI_VERSION));
