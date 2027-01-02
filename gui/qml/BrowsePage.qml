@@ -137,7 +137,7 @@ Page {
         spacing: Theme.space4
 
         Card {
-            Layout.preferredWidth: 320
+            Layout.preferredWidth: 360 // the fitted mark and size columns plus room for the item id
             Layout.fillWidth: false
             Layout.fillHeight: true
             fillContent: true

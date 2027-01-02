@@ -40,7 +40,7 @@ set(HAKO_GH_OWNER "${_owner}" CACHE STRING "GitHub owner of HX-Hako releases (up
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    GIT_TAG        v0.25.0
+    GIT_TAG        v0.26.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 
