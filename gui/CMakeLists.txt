@@ -1,6 +1,6 @@
 # hx-hako: the Qt Quick GUI for HX-Hako. It runs `hako <cmd> --json` (docs/cli-json.md) and shows the result.
 cmake_minimum_required(VERSION 3.21)
-project(hx-hako-gui VERSION 0.2.0 LANGUAGES CXX)
+project(hx-hako-gui VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
