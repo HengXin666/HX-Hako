@@ -137,7 +137,7 @@ Page {
         spacing: Theme.space4
 
         Card {
-            Layout.preferredWidth: 300
+            Layout.preferredWidth: 320
             Layout.fillWidth: false
             Layout.fillHeight: true
             fillContent: true

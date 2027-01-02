@@ -21,8 +21,8 @@ DetailList {
     keyRole: "key"
     typeAheadRole: "title"
     columns: [
-        { role: "marks", title: "", width: 64 },
-        { role: "sizeText", title: "大小", width: 78, align: "right" }
+        { role: "marks", title: "", width: 52 },
+        { role: "sizeText", title: "大小", width: 72, align: "right" }
     ]
     model: ListModel { id: rows }
 
@@ -38,13 +38,13 @@ DetailList {
             } else {
                 const it = r.item, secrets = (it.secret_skipped || []).length;
                 rows.append({ key: it.id, idx: i, dim: false, iconName: secrets ? "key" : "file-text", title: it.id,
-                              marks: (it.required ? "必装 " : "") + (secrets ? "密钥 " + secrets : ""),
-                              sizeText: (it.files || []).length + " · " + Fmt.size(it.bytes) });
+                              marks: secrets ? "密钥 " + secrets : it.required ? "必装" : "",
+                              sizeText: Fmt.size(it.bytes) });
             }
         }
-        syncSelection();
+        Qt.callLater(syncSelection); // after the view has taken the new rows
     }
-    onSelectedIdChanged: syncSelection()
+    onSelectedIdChanged: Qt.callLater(syncSelection)
     function rowOf(id) {
         for (let i = 0; i < rows.count; ++i) if (rows.get(i).key === id) return i;
         return -1;
@@ -54,6 +54,7 @@ DetailList {
         if (i < 0 || (selection.length === 1 && selection[0] === i)) return;
         setSelection([i]);
         currentIndex = i;
+        positionViewAtIndex(i, ListView.Contain);
     }
     onSelectionChanged: {
         if (selection.length !== 1) return;

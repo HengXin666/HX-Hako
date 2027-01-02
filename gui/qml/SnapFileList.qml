@@ -46,7 +46,7 @@ ColumnLayout {
                 fileRows.append({ path: f.path, title: f.path, sizeText: Fmt.size(f.bytes), dim: !viewable,
                                   iconName: root.isBlob ? "package" : viewable ? "file-text" : "lock" });
             }
-            sync();
+            Qt.callLater(sync);
         }
         function sync() {
             for (let i = 0; i < fileRows.count; ++i)
@@ -58,7 +58,7 @@ ColumnLayout {
         Connections {
             target: root
             function onFilesChanged() { list.fill(); }
-            function onSelectedPathChanged() { list.sync(); }
+            function onSelectedPathChanged() { Qt.callLater(list.sync); }
         }
         Component.onCompleted: fill()
         onSelectionChanged: {
