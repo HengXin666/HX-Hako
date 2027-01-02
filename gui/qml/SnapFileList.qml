@@ -37,7 +37,19 @@ ColumnLayout {
         titleTitle: "文件"
         keyRole: "path"
         typeAheadRole: "title"
-        columns: [{ role: "sizeText", title: "大小", width: 78, align: "right" }]
+        // the size column fits its widest value (as SnapItemList's): a fixed width cut "530.8 MB" to "530.8…"
+        property real sizeWidth: 78
+        columns: [{ role: "sizeText", title: "大小", width: sizeWidth, align: "right" }]
+        TextMetrics { id: cellText; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 } }
+        function fitSize() {
+            cellText.text = "大小";
+            let w = cellText.advanceWidth;
+            for (let i = 0; i < fileRows.count; ++i) {
+                cellText.text = fileRows.get(i).sizeText;
+                w = Math.max(w, cellText.advanceWidth);
+            }
+            sizeWidth = Math.max(56, Math.ceil(w) + 24 + 2);
+        }
         model: ListModel { id: fileRows }
         function fill() {
             fileRows.clear();
@@ -46,6 +58,7 @@ ColumnLayout {
                 fileRows.append({ path: f.path, title: f.path, sizeText: Fmt.size(f.bytes), dim: !viewable,
                                   iconName: root.isBlob ? "package" : viewable ? "file-text" : "lock" });
             }
+            fitSize();
             Qt.callLater(sync);
         }
         function sync() {

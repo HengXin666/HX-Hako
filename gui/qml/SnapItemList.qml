@@ -20,10 +20,23 @@ DetailList {
     titleTitle: "条目"
     keyRole: "key"
     typeAheadRole: "title"
+    // the mark and size columns fit their widest value ("密钥 12", "530.8 MB"): fixed widths cut them to "密…", "530.8…"
+    property var fitWidths: [52, 72]
     columns: [
-        { role: "marks", title: "", width: 52 },
-        { role: "sizeText", title: "大小", width: 72, align: "right" }
+        { role: "marks", title: "", width: fitWidths[0] },
+        { role: "sizeText", title: "大小", width: fitWidths[1], align: "right" }
     ]
+    // measures a cell as DetailListRow draws it: fontSmall, tabular digits, 12 px padding each side
+    TextMetrics { id: cellText; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 } }
+    function fitColumn(role, title, floor) {
+        cellText.text = title;
+        let w = cellText.advanceWidth;
+        for (let i = 0; i < rows.count; ++i) {
+            cellText.text = rows.get(i)[role];
+            w = Math.max(w, cellText.advanceWidth);
+        }
+        return Math.max(floor, Math.ceil(w) + 24 + 2);
+    }
     model: ListModel { id: rows }
 
     onFlatChanged: fill()
@@ -42,6 +55,7 @@ DetailList {
                               sizeText: Fmt.size(it.bytes) });
             }
         }
+        fitWidths = [fitColumn("marks", "", 40), fitColumn("sizeText", "大小", 56)];
         Qt.callLater(syncSelection); // after the view has taken the new rows
     }
     onSelectedIdChanged: Qt.callLater(syncSelection)
